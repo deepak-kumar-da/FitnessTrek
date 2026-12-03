@@ -111,3 +111,62 @@ export function validateProfileForm(
     errors,
   };
 }
+
+const BARCODE_REGEX = /^[0-9A-Za-z-]{4,32}$/;
+
+export function normalizeBarcodeInput(raw: string): string {
+  return raw.replace(/\s+/g, '').trim();
+}
+
+export function isValidBarcode(raw: string): boolean {
+  return BARCODE_REGEX.test(normalizeBarcodeInput(raw));
+}
+
+export interface ManualFoodFormValues {
+  name: string;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  servingGrams: number;
+}
+
+export function validateManualFoodInput(values: ManualFoodFormValues): ValidationResult {
+  const errors: Record<string, string> = {};
+
+  if (values.name.trim().length === 0) {
+    errors['name'] = 'Food name is required.';
+  }
+  if (!Number.isFinite(values.kcalPer100g) || values.kcalPer100g < 0 || values.kcalPer100g > 1500) {
+    errors['kcalPer100g'] = 'Calories per 100 g must be between 0 and 1500.';
+  }
+  if (
+    !Number.isFinite(values.proteinPer100g) ||
+    values.proteinPer100g < 0 ||
+    values.proteinPer100g > 100
+  ) {
+    errors['proteinPer100g'] = 'Protein per 100 g must be between 0 and 100.';
+  }
+  if (
+    !Number.isFinite(values.carbsPer100g) ||
+    values.carbsPer100g < 0 ||
+    values.carbsPer100g > 100
+  ) {
+    errors['carbsPer100g'] = 'Carbs per 100 g must be between 0 and 100.';
+  }
+  if (!Number.isFinite(values.fatPer100g) || values.fatPer100g < 0 || values.fatPer100g > 100) {
+    errors['fatPer100g'] = 'Fat per 100 g must be between 0 and 100.';
+  }
+  if (
+    !Number.isFinite(values.servingGrams) ||
+    values.servingGrams <= 0 ||
+    values.servingGrams > 5000
+  ) {
+    errors['servingGrams'] = 'Serving size must be greater than 0 g.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}

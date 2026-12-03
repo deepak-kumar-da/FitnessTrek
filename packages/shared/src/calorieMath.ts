@@ -5,6 +5,7 @@ import type {
   CalorieGoalResult,
   DailyTrackerSummary,
   DailyWorkoutSummary,
+  FoodItem,
   FoodLog,
   Gender,
   MacroSplitRatio,
@@ -862,4 +863,42 @@ export function buildUserDataExportCsv(data: UserExportPayload): string {
   }
 
   return `${lines.join('\n')}\n`;
+}
+
+export interface ManualFoodItemInput {
+  id?: string;
+  barcode?: string | null;
+  name: string;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  defaultServingG: number;
+  servingLabel?: string;
+  source?: string;
+  sourceId?: string;
+}
+
+function roundTwoDecimals(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function buildManualFoodItem(input: ManualFoodItemInput): FoodItem {
+  const cleanName = input.name.trim();
+  const servingG = Math.max(1, roundTwoDecimals(input.defaultServingG));
+  return {
+    id: input.id ?? '',
+    name: cleanName,
+    normalized_name: normalizeFoodSearchQuery(cleanName) || 'manual food',
+    source: input.source ?? 'manual',
+    source_id: input.sourceId ?? input.barcode ?? 'manual',
+    barcode: input.barcode ?? null,
+    kcal_per_100g: Math.max(0, roundTwoDecimals(input.kcalPer100g)),
+    protein_per_100g: Math.max(0, roundTwoDecimals(input.proteinPer100g)),
+    carbs_per_100g: Math.max(0, roundTwoDecimals(input.carbsPer100g)),
+    fat_per_100g: Math.max(0, roundTwoDecimals(input.fatPer100g)),
+    default_serving_g: servingG,
+    serving_label: input.servingLabel?.trim() || `${Math.round(servingG)} g`,
+    is_outlier: input.kcalPer100g > 900,
+  };
 }

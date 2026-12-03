@@ -1,20 +1,28 @@
 import { AppError, type Profile } from '@fitnesstrek/shared';
 import { QueryClientContext } from '@tanstack/react-query';
 import React, { useContext, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { deleteAccountAndAllData, exportUserDataAsCsv } from '@/lib/accountService';
+import { updateScanTrainingConsent } from '@/lib/scanService';
 
 export interface DataAndAccountCardProps {
   userId: string;
   profile: Profile | null;
   onAccountDeleted: () => Promise<void>;
+  onProfileUpdated?: (profile: Profile) => void;
 }
 
-export function DataAndAccountCard({ userId, profile, onAccountDeleted }: DataAndAccountCardProps) {
+export function DataAndAccountCard({
+  userId,
+  profile,
+  onAccountDeleted,
+  onProfileUpdated,
+}: DataAndAccountCardProps) {
   const queryClient = useContext(QueryClientContext);
 
+  const [consentSaving, setConsentSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -65,9 +73,48 @@ export function DataAndAccountCard({ userId, profile, onAccountDeleted }: DataAn
     }
   };
 
+  const handleToggleScanConsent = async (nextValue: boolean): Promise<void> => {
+    if (!userId) {
+      setErrorMessage('Sign in to update scan privacy preferences.');
+      return;
+    }
+    setConsentSaving(true);
+    setErrorMessage(null);
+    try {
+      const saved = await updateScanTrainingConsent(userId, nextValue);
+      if (profile && onProfileUpdated) {
+        onProfileUpdated({ ...profile, scan_training_consent: saved });
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof AppError
+          ? error.userMessage
+          : 'Could not update scan training consent setting.',
+      );
+    } finally {
+      setConsentSaving(false);
+    }
+  };
+
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       <ThemedText type="subtitle">Data &amp; Privacy</ThemedText>
+
+      <View style={styles.consentRow}>
+        <View style={styles.consentCopy}>
+          <ThemedText type="smallBold">Scan Training Consent</ThemedText>
+          <ThemedText type="small" style={styles.consentHint}>
+            Save food scan photos and confirmed dish labels in scan_logs to improve recognition.
+          </ThemedText>
+        </View>
+        <Switch
+          value={Boolean(profile?.scan_training_consent)}
+          onValueChange={(value) => void handleToggleScanConsent(value)}
+          disabled={consentSaving || !profile}
+          trackColor={{ false: '#334155', true: '#10B981' }}
+          accessibilityLabel="Scan training consent toggle"
+        />
+      </View>
 
       <Pressable
         onPress={() => void handleExportCsv()}
@@ -165,6 +212,15 @@ export function DataAndAccountCard({ userId, profile, onAccountDeleted }: DataAn
 
 const styles = StyleSheet.create({
   card: { borderRadius: 16, padding: 18, gap: 12 },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  consentCopy: { flex: 1, gap: 4 },
+  consentHint: { opacity: 0.75, lineHeight: 17 },
   exportButton: {
     backgroundColor: 'rgba(56, 189, 248, 0.14)',
     borderWidth: 1,

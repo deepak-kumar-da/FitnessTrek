@@ -135,3 +135,34 @@ jest.mock('expo-device', () => ({
   modelName: 'TestDevice',
   osVersion: '14',
 }));
+
+jest.mock('expo-camera', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const CameraView = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({
+      takePictureAsync: jest.fn(async () => ({
+        uri: 'file:///cache/mock-scan.jpg',
+        base64: 'bW9jay1pbWFnZQ==',
+      })),
+    }));
+    return React.createElement(View, { testID: 'expo-camera-view', ...props });
+  });
+  return {
+    CameraView,
+    useCameraPermissions: jest.fn(() => [
+      { granted: true, canAskAgain: true, status: 'granted' },
+      jest.fn(async () => ({ granted: true, canAskAgain: true, status: 'granted' })),
+    ]),
+  };
+});
+
+jest.mock('expo-image-picker', () => ({
+  MediaTypeOptions: { Images: 'Images' },
+  launchImageLibraryAsync: jest.fn(async () => ({
+    canceled: false,
+    assets: [
+      { uri: 'file:///cache/picked.jpg', base64: 'cGlja2VkLWltYWdl', mimeType: 'image/jpeg' },
+    ],
+  })),
+}));

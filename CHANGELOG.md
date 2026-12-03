@@ -2,6 +2,16 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.9.0] - Phase 8: Camera (Barcode & Food Photo)
+
+### Added
+
+- Added migration `202612030010_camera_phase8.sql` adding `profiles.scan_training_consent`, `scan_logs` table with per-user RLS, `idx_foods_barcode`, private `scans` Storage bucket policies, and `delete_my_data()` cleanup; updated `supabase/functions/delete-account/index.ts` to purge `scan_logs`.
+- Added Supabase Edge Functions `supabase/functions/lookup-barcode/index.ts` (checks `foods` by barcode, falls back to Open Food Facts v2, caches products back into `foods`) and `supabase/functions/recognize-food/index.ts` (calls `FOOD_RECOGNITION_ENDPOINT` / optional `FOOD_LABEL_OCR_ENDPOINT` and enriches top-3 dish predictions with `foods` nutrition).
+- Added Phase 8 types, barcode validators, and manual food builder helpers to `@fitnesstrek/shared` (`types.ts`, `validators.ts`, `calorieMath.ts`, `validators.test.ts`).
+- Installed `expo-camera` and `expo-image-picker`, added center Camera button in `(tabs)/_layout.tsx`, modal `scan.tsx` screen (`Food`, `Barcode`, `Food label` modes), graceful permission-denied fallback (`CameraPermissionCard`), `BarcodeResultSheet`, `FoodPredictionsSheet`, `LabelScanSheet`, offline/local barcode caching in `scanService.ts`, Settings `Scan Training Consent` toggle in `DataAndAccountCard.tsx`, and Jest tests (`CameraAndScan.test.tsx`).
+- Added ML transfer-learning training notebook (`ml/train_food_classifier.ipynb`), evaluation harness (`ml/evaluate_model.py`), `ml/evaluation_report.md` template, `ml/requirements.txt`, and pytest coverage (`data/tests/test_ml_eval.py`).
+
 ## [0.8.1] - Phase 6 Progress RPC Bugfix
 
 ### Fixed

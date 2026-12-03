@@ -8,10 +8,14 @@
     "scheme": "fitnesstrek",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "NSCameraUsageDescription": "FitnessTrek uses the camera to scan food barcodes, recognize dishes, and capture nutrition labels.",
+        "NSPhotoLibraryUsageDescription": "FitnessTrek lets you choose meal or nutrition label photos from your library."
+      }
     },
     "android": {
-      "permissions": ["android.permission.health.READ_STEPS"],
+      "permissions": ["android.permission.health.READ_STEPS", "android.permission.CAMERA"],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -38,6 +42,18 @@
       ],
       "expo-sharing",
       "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow FitnessTrek to access your camera to scan barcodes and food photos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow FitnessTrek to choose meal or nutrition label photos from your library."
+        }
+      ],
       [
         "@sentry/react-native/expo",
         {

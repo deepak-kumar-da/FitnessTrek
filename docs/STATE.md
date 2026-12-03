@@ -1,6 +1,6 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 7 — Offline, Sync, Errors & Logs (Completed)
+**Current Phase:** Phase 8 — Camera: Barcode & Food Photo (Completed)
 
 ## What Exists
 
@@ -14,6 +14,9 @@
   - `supabase/migrations/202612030007_progress_and_account.sql`: Adds `v_daily_progress_summary`, `get_progress_series(p_granularity, p_end_date)`, `get_progress_overview(p_end_date)`, and `delete_my_data()` SQL functions executed server-side via Postgres RPC.
   - `supabase/migrations/202612030008_hardening_lww_and_logs.sql`: Enforces `updated_at` last-write-wins updates in `set_updated_at()` and defines 7-day SQL error views (`v_top_errors_7d`, `v_top_errors_by_screen_7d`).
   - `supabase/migrations/202612030009_fix_progress_rpc_ambiguity.sql`: Recreates `get_progress_series(text, date)` and `get_progress_overview(date)` with `#variable_conflict use_column`, distinct CTE aliases, and qualified column references to eliminate Postgres `42702` column ambiguity.
+  - `supabase/migrations/202612030010_camera_phase8.sql`: Adds `profiles.scan_training_consent`, `scan_logs` table with per-user RLS, `idx_foods_barcode`, private `scans` Storage bucket policies, and `scan_logs` cleanup in `delete_my_data()`.
+  - `supabase/functions/lookup-barcode/index.ts`: Barcode Edge Function querying `foods`, falling back to Open Food Facts v2, and caching valid items into `foods`.
+  - `supabase/functions/recognize-food/index.ts`: Food recognition Edge Function calling `FOOD_RECOGNITION_ENDPOINT` (plus optional `FOOD_LABEL_OCR_ENDPOINT`) and matching top-3 dishes against `foods`.
   - `supabase/functions/delete-account/index.ts`: Verified-JWT Edge Function using service-role server-side to remove user Storage files, user database rows, and `auth.users` account.
   - `supabase/seed_workout_catalog.sql`: Idempotent SQL seed of 104 MET Compendium activities.
   - `scripts/test-rls.mjs`: Two-user RLS verification script.
@@ -39,7 +42,11 @@
     - Recipe detail screen with `expo-image` disk caching and missing-image placeholders, cook time, kcal/macros, diet tags, allergens, servings stepper scaling ingredients, preparation steps, favorite toggle, and `LogRecipeModal` logging into Tracker (`food_logs`).
   - Progress & Settings (`src/app/(tabs)/progress.tsx`, `src/app/settings.tsx`, `src/components/progress/*`, `src/components/settings/*`, `src/lib/{progressService.ts,notifications.ts,accountService.ts}`):
     - SQL-aggregated Progress charts (`WeightTrendChart`, stacked-macro `CalorieMacrosChart`, `MetricBarChart` for Burned kcal & Steps, `WaterIntakeChart`) with Daily / Weekly / Monthly switching, `BmiCard`, `StreakCard`, and quick `GoalEditorCard`.
-    - Settings reminders (`expo-notifications` daily schedules for meals, water, weight), RFC-4180 CSV export (`expo-file-system` / `expo-sharing`), and permanent two-step `DELETE` account removal via Edge Function `delete-account`.
+    - Settings reminders (`expo-notifications` daily schedules for meals, water, weight), RFC-4180 CSV export (`expo-file-system` / `expo-sharing`), `Scan Training Consent` toggle, and permanent two-step `DELETE` account removal via Edge Function `delete-account`.
+  - Camera Scanner (`src/app/scan.tsx`, `src/app/(tabs)/_layout.tsx`, `src/components/scan/*`, `src/lib/scanService.ts`):
+    - Center Camera button in tab bar opening `scan.tsx` with `Food`, `Barcode`, and `Food label` modes, graceful permission-denied handling, Open Food Facts barcode lookup with local/DB caching + manual fallback, explicit dish/portion confirmation (never auto-logging), and consent-gated `scan_logs` capture.
+- **ML Pipeline (`ml/`):**
+  - `ml/train_food_classifier.ipynb`, `ml/evaluate_model.py`, `ml/evaluation_report.md`, and `ml/requirements.txt` for Food-101 / consented `scan_logs` fine-tuning and Top-1 / Top-3 / confusion-matrix evaluation.
 - **Food & Recipe ETL, Workout Seed & Image Uploader (`data/`):**
   - Normalizers, idempotent Supabase PostgREST loader, MET compendium workout seeder (`data/seed_workouts.py`), recipe image resizer/uploader (`200 px` thumb & `800 px` full to Supabase Storage in `data/upload_recipe_images.py`), verification report generator, and `pytest` suite.
 - **Web (`apps/web` — Next.js 16.5 App Router):**

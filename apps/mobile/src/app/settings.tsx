@@ -376,6 +376,7 @@ export default function SettingsScreen() {
             userId={user?.id ?? ''}
             profile={profile}
             onAccountDeleted={handleSignOut}
+            onProfileUpdated={setProfile}
           />
 
           <ThemedView type="backgroundElement" style={styles.card}>

@@ -17,6 +17,7 @@ export interface Profile {
   activity_level: ActivityLevel;
   units: Units;
   daily_kcal_goal: number;
+  scan_training_consent?: boolean;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -33,6 +34,7 @@ export interface ProfileUpsertInput {
   activity_level: ActivityLevel;
   units: Units;
   daily_kcal_goal: number;
+  scan_training_consent?: boolean;
 }
 
 export interface FoodItem {
@@ -326,4 +328,57 @@ export interface UserExportPayload {
   workoutLogs: WorkoutLog[];
   waterLogs: WaterLog[];
   weightLogs: WeightLog[];
+}
+
+export type ScanMode = 'food' | 'barcode' | 'label';
+
+export interface ScanLog {
+  id: string;
+  user_id: string;
+  image_path: string;
+  predicted_label: string | null;
+  confirmed_label: string;
+  confidence: number | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface ScanLogCreateInput {
+  id?: string;
+  user_id: string;
+  image_path: string;
+  predicted_label: string | null;
+  confirmed_label: string;
+  confidence?: number | null;
+}
+
+export interface BarcodeLookupResult {
+  found: boolean;
+  source: 'catalog' | 'openfoodfacts' | 'local_cache';
+  cached: boolean;
+  barcode: string;
+  food: FoodItem | null;
+}
+
+export interface FoodPrediction {
+  label: string;
+  confidence: number;
+  foods: FoodItem[];
+}
+
+export interface FoodRecognitionResult {
+  mode: 'food';
+  predictions: FoodPrediction[];
+}
+
+export interface LabelOcrExtracted {
+  name?: string;
+  kcal_per_100g?: number;
+  protein_per_100g?: number;
+  carbs_per_100g?: number;
+  fat_per_100g?: number;
+  default_serving_g?: number;
+  serving_label?: string;
+  rawText?: string;
 }

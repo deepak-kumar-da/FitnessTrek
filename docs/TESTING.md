@@ -63,3 +63,12 @@ Targeted sync & LWW suites:
      - Sentry receives the event tagged with `release` (`fitnesstrek@<version>+<build>`) and `dist`.
      - Supabase `public.app_logs` receives a batched entry containing `level`, `screen`, `message`, `app_version`, and `device`.
      - Running `select * from public.v_top_errors_7d;` lists the error count grouped cleanly by screen and release.
+
+### 6. Phase 8 Camera Permissions, Barcodes, & Food Photo Confirmation
+
+1. **Camera Permission Denied:** Deny camera permission when opening the center **Cam** button.
+   - **Expected:** `Camera Access Needed` card offers `Allow Camera` / `Open Settings`, `Choose Photo from Library`, and `Enter Barcode / Search Manually` without crashing.
+2. **Barcode Lookup (5 Packaged Items):** Scan or type 5 real retail barcodes in **Barcode** mode.
+   - **Expected:** Cached `foods` or Open Food Facts v2 returns accurate calories per 100g + serving; nothing logs until tapping **Confirm & Log Food**; unknown barcodes open manual packaged-food entry.
+3. **Food Photo Confirmation & Consent Gating:** Capture/pick a meal photo in **Food** mode.
+   - **Expected:** Shows top-3 predicted dishes with confidence % and matching `foods` nutrition rows; requires dish & portion confirmation before logging; `scan_logs` / `scans` storage writes occur only when **Scan Training Consent** is enabled in Settings.

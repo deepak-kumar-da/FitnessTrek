@@ -76,6 +76,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       'workout_logs',
       'custom_workouts',
       'favorites',
+      'scan_logs',
       'app_logs',
     ];
     for (const table of userTables) {
