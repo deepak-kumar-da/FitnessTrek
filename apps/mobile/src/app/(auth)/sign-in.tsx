@@ -134,6 +134,7 @@ export default function SignInScreen() {
               <View style={styles.fieldGroup}>
                 <ThemedText type="small">Email</ThemedText>
                 <TextInput
+                  testID="email-input"
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
@@ -149,6 +150,7 @@ export default function SignInScreen() {
               <View style={styles.fieldGroup}>
                 <ThemedText type="small">Password</ThemedText>
                 <TextInput
+                  testID="password-input"
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry

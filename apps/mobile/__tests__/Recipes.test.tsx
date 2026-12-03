@@ -6,6 +6,7 @@ import RecipesTabScreen from '../src/app/(tabs)/recipes';
 import TrackerTabScreen from '../src/app/(tabs)/tracker';
 import RecipeDetailScreen from '../src/app/recipe/[id]';
 import * as recipeService from '../src/lib/recipeService';
+import * as supabaseModule from '../src/lib/supabase';
 import * as trackerService from '../src/lib/trackerService';
 import type { AuthContextValue } from '../src/providers/AuthProvider';
 
@@ -302,5 +303,58 @@ describe('Phase 5 Recipes & Recipe Detail', () => {
       expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('360 kcal');
       expect(screen.getByLabelText('Remaining calories')).toHaveTextContent('1640');
     });
+  });
+
+  it('fetchRecipesPage avoids count:exact, omits heavy steps column, and uses indexed search/sort patterns', async () => {
+    const selectMock = jest.fn();
+    const ilikeMock = jest.fn();
+    const orderMock = jest.fn();
+    const rangeMock = jest.fn(async () => ({ data: [], error: null }));
+
+    const builder = {
+      select: (...args: unknown[]) => {
+        selectMock(...args);
+        return builder;
+      },
+      ilike: (...args: unknown[]) => {
+        ilikeMock(...args);
+        return builder;
+      },
+      contains: () => builder,
+      lt: () => builder,
+      gte: () => builder,
+      lte: () => builder,
+      gt: () => builder,
+      in: () => builder,
+      order: (...args: unknown[]) => {
+        orderMock(...args);
+        return builder;
+      },
+      range: rangeMock,
+    };
+
+    jest.spyOn(supabaseModule, 'getSupabaseClient').mockReturnValue({
+      from: () => builder,
+    } as never);
+
+    await recipeService.fetchRecipesPage({
+      offset: 0,
+      filters: { section: 'all', query: 'pa' },
+    });
+
+    expect(selectMock).toHaveBeenCalledTimes(1);
+    const [columnsArg, optionsArg] = selectMock.mock.calls[0] as [string, unknown];
+    expect(columnsArg).not.toContain('steps');
+    expect(columnsArg).not.toContain('full_path');
+    expect(optionsArg).toBeUndefined();
+    expect(ilikeMock).toHaveBeenCalledWith('normalized_name', 'pa%');
+    expect(orderMock).toHaveBeenNthCalledWith(1, 'name', { ascending: true });
+    expect(orderMock).toHaveBeenNthCalledWith(2, 'id', { ascending: true });
+
+    await recipeService.fetchRecipesPage({
+      offset: 0,
+      filters: { section: 'all', query: 'paneer' },
+    });
+    expect(ilikeMock).toHaveBeenLastCalledWith('normalized_name', '%paneer%');
   });
 });

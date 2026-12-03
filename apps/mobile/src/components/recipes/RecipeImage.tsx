@@ -40,6 +40,7 @@ export function RecipeImage({
     <View style={[styles.frame, style]}>
       <Image
         source={{ uri: imageUrl }}
+        recyclingKey={imageUrl}
         cachePolicy="disk"
         contentFit="cover"
         transition={180}

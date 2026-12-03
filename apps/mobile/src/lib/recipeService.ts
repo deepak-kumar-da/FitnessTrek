@@ -21,8 +21,12 @@ export interface RecipesPageResult {
   nextOffset: number | null;
 }
 
-const RECIPE_COLUMNS =
+const RECIPE_DETAIL_COLUMNS =
   'id,name,normalized_name,source,source_id,minutes,servings,steps,kcal_per_serving,protein_per_serving,carbs_per_serving,fat_per_serving,diet_tags,allergens,meal_types,thumb_path,full_path,created_at,updated_at';
+
+// List queries omit heavy TOASTed JSONB/detail fields (steps, allergens, source metadata, full_path).
+const RECIPE_LIST_COLUMNS =
+  'id,name,normalized_name,minutes,servings,kcal_per_serving,protein_per_serving,carbs_per_serving,fat_per_serving,diet_tags,meal_types,thumb_path,created_at,updated_at';
 
 export function resolveRecipeImageUrl(storagePath: string | null | undefined): string | null {
   return buildRecipeImageUrl(process.env.EXPO_PUBLIC_SUPABASE_URL, storagePath);
@@ -63,14 +67,16 @@ export async function fetchRecipeSections(userId: string): Promise<RecipeSection
     const [highProteinRes, newRes, favoritesRes] = await Promise.all([
       supabase
         .from('recipes')
-        .select(RECIPE_COLUMNS)
+        .select(RECIPE_LIST_COLUMNS)
         .gte('protein_per_serving', 20)
         .order('protein_per_serving', { ascending: false })
+        .order('id', { ascending: true })
         .limit(8),
       supabase
         .from('recipes')
-        .select(RECIPE_COLUMNS)
+        .select(RECIPE_LIST_COLUMNS)
         .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
         .limit(8),
       supabase.from('favorites').select('recipe_id').eq('user_id', userId).is('deleted_at', null),
     ]);
@@ -115,11 +121,14 @@ export async function fetchRecipesPage(params: {
 
   try {
     const supabase = getSupabaseClient();
-    let queryBuilder = supabase.from('recipes').select(RECIPE_COLUMNS);
+    let queryBuilder = supabase.from('recipes').select(RECIPE_LIST_COLUMNS);
 
     const normalizedQuery = normalizeFoodSearchQuery(filters.query ?? '');
     if (normalizedQuery.length > 0) {
-      queryBuilder = queryBuilder.ilike('normalized_name', `%${normalizedQuery}%`);
+      // Short 1-2 char queries use prefix pattern to hit the B-tree text_pattern_ops index;
+      // 3+ char queries use substring matching backed by the pg_trgm GIN index.
+      const pattern = normalizedQuery.length < 3 ? `${normalizedQuery}%` : `%${normalizedQuery}%`;
+      queryBuilder = queryBuilder.ilike('normalized_name', pattern);
     }
 
     if (filters.dietTag) {
@@ -176,7 +185,7 @@ export async function fetchRecipeDetail(recipeId: string): Promise<RecipeWithIng
   try {
     const supabase = getSupabaseClient();
     const [recipeRes, ingredientsRes] = await Promise.all([
-      supabase.from('recipes').select(RECIPE_COLUMNS).eq('id', recipeId).single(),
+      supabase.from('recipes').select(RECIPE_DETAIL_COLUMNS).eq('id', recipeId).single(),
       supabase
         .from('recipe_ingredients')
         .select('id,recipe_id,food_id,name,quantity,unit,grams,sort_order')

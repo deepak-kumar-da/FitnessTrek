@@ -1,5 +1,6 @@
 import { AppError, type Profile } from '@fitnesstrek/shared';
 import { QueryClientContext } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import React, { useContext, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
@@ -20,6 +21,7 @@ export function DataAndAccountCard({
   onAccountDeleted,
   onProfileUpdated,
 }: DataAndAccountCardProps) {
+  const router = useRouter();
   const queryClient = useContext(QueryClientContext);
 
   const [consentSaving, setConsentSaving] = useState(false);
@@ -115,6 +117,15 @@ export function DataAndAccountCard({
           accessibilityLabel="Scan training consent toggle"
         />
       </View>
+
+      <Pressable
+        onPress={() => router.push('/legal' as never)}
+        style={styles.exportButton}
+        accessibilityRole="button"
+        accessibilityLabel="Privacy Policy, Terms, and Permissions"
+      >
+        <Text style={styles.exportText}>Privacy, Terms &amp; Permissions</Text>
+      </Pressable>
 
       <Pressable
         onPress={() => void handleExportCsv()}

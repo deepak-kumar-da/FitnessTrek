@@ -4,10 +4,13 @@ import {
   calculateWorkoutBurnKcal,
   formatIsoDateLocal,
   summarizeDailyWorkouts,
+  type CustomWorkout,
+  type WorkoutCatalogItem,
   type WorkoutLog,
 } from '@fitnesstrek/shared';
 import React, { useMemo, useState } from 'react';
 import {
+  FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -40,6 +43,11 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 
 type WorkoutListTab = 'popular' | 'history' | 'custom';
+
+type WorkoutRowItem =
+  | { kind: 'catalog'; key: string; item: WorkoutCatalogItem }
+  | { kind: 'history'; key: string; item: WorkoutLog }
+  | { kind: 'custom'; key: string; item: CustomWorkout };
 
 export default function WorkoutTabScreen() {
   const { user, profile } = useAuth();
@@ -178,10 +186,172 @@ export default function WorkoutTabScreen() {
     );
   };
 
+  const activeRows = useMemo<WorkoutRowItem[]>(() => {
+    if (activeTab === 'popular') {
+      return (catalogQuery.data ?? []).map((item) => ({
+        kind: 'catalog',
+        key: `cat-${item.id}`,
+        item,
+      }));
+    }
+    if (activeTab === 'history') {
+      return filteredHistory.map((item) => ({
+        kind: 'history',
+        key: `hist-${item.id}`,
+        item,
+      }));
+    }
+    return filteredCustomWorkouts.map((item) => ({
+      kind: 'custom',
+      key: `cust-${item.id}`,
+      item,
+    }));
+  }, [activeTab, catalogQuery.data, filteredCustomWorkouts, filteredHistory]);
+
+  const headerElement = (
+    <View style={styles.headerStack}>
+      <WeekDateStrip
+        selectedDateIso={selectedDateIso}
+        todayIso={todayIso}
+        onSelectDate={(next) => {
+          setMutationError(null);
+          setSelectedDateIso(next);
+        }}
+      />
+
+      {mutationError && (
+        <View style={styles.bannerError} accessibilityRole="alert">
+          <Text style={styles.bannerErrorText}>{mutationError}</Text>
+        </View>
+      )}
+
+      <ThemedView type="backgroundElement" style={styles.summaryCard}>
+        <View style={styles.summaryStat}>
+          <Text style={styles.summaryValue} accessibilityLabel="Daily burned calories">
+            {Math.round(summary.totalBurnedKcal)} kcal
+          </Text>
+          <Text style={styles.summaryLabel}>Burned</Text>
+        </View>
+        <View style={styles.summaryDivider} />
+        <View style={styles.summaryStat}>
+          <Text style={styles.summaryValue}>{summary.totalDurationMinutes} min</Text>
+          <Text style={styles.summaryLabel}>Active Time</Text>
+        </View>
+        <View style={styles.summaryDivider} />
+        <View style={styles.summaryStat}>
+          <Text style={styles.summaryValue}>{summary.workoutCount}</Text>
+          <Text style={styles.summaryLabel}>Workouts</Text>
+        </View>
+      </ThemedView>
+
+      <StepsCard
+        dateIso={selectedDateIso}
+        totalSteps={summary.totalSteps}
+        weightKg={currentWeightKg}
+        isSaving={saveStepsMutation.isPending}
+        onSaveSteps={(payload) => {
+          setMutationError(null);
+          saveStepsMutation.mutate(payload, {
+            onError: (err) => handleMutationError(err, 'Could not save steps.'),
+          });
+        }}
+      />
+
+      <View style={styles.searchBox}>
+        <TextInput
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Search 100+ workouts (e.g. running, yoga, cycling)"
+          placeholderTextColor="#64748B"
+          style={styles.searchInput}
+          accessibilityLabel="Search workouts"
+        />
+        {searchText.length > 0 && (
+          <Pressable
+            onPress={() => setSearchText('')}
+            style={styles.clearButton}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+          >
+            <Text style={styles.clearText}>Clear</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <View style={styles.segmentRow}>
+        {(
+          [
+            { key: 'popular', label: 'Popular' },
+            { key: 'history', label: 'History' },
+            { key: 'custom', label: 'My Workouts' },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => setActiveTab(tab.key)}
+              style={[styles.segmentButton, active && styles.segmentButtonActive]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+            >
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {activeTab === 'popular' && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryStrip}
+        >
+          {WORKOUT_CATEGORIES.map((category) => {
+            const active = selectedCategory === category;
+            return (
+              <Pressable
+                key={category}
+                onPress={() => setSelectedCategory(category)}
+                style={[styles.categoryChip, active && styles.categoryChipActive]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]}>
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {activeTab === 'custom' && (
+        <Pressable
+          onPress={() => setCustomModalVisible(true)}
+          style={styles.newCustomBanner}
+          accessibilityRole="button"
+          accessibilityLabel="New Custom Workout"
+        >
+          <Text style={styles.newCustomText}>+ Create Custom Workout</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
   return (
     <ThemedView style={styles.screen}>
-      <ScrollView
+      <FlatList
+        data={activeRows}
+        keyExtractor={(row) => row.key}
         contentContainerStyle={styles.content}
+        ListHeaderComponent={headerElement}
+        removeClippedSubviews
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        ItemSeparatorComponent={() => <View style={styles.itemSpacer} />}
         refreshControl={
           <RefreshControl
             refreshing={dashboardQuery.isRefetching || catalogQuery.isRefetching}
@@ -191,127 +361,107 @@ export default function WorkoutTabScreen() {
             }}
           />
         }
-      >
-        <WeekDateStrip
-          selectedDateIso={selectedDateIso}
-          todayIso={todayIso}
-          onSelectDate={(next) => {
-            setMutationError(null);
-            setSelectedDateIso(next);
-          }}
-        />
-
-        {mutationError && (
-          <View style={styles.bannerError} accessibilityRole="alert">
-            <Text style={styles.bannerErrorText}>{mutationError}</Text>
-          </View>
-        )}
-
-        <ThemedView type="backgroundElement" style={styles.summaryCard}>
-          <View style={styles.summaryStat}>
-            <Text style={styles.summaryValue} accessibilityLabel="Daily burned calories">
-              {Math.round(summary.totalBurnedKcal)} kcal
-            </Text>
-            <Text style={styles.summaryLabel}>Burned</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryStat}>
-            <Text style={styles.summaryValue}>{summary.totalDurationMinutes} min</Text>
-            <Text style={styles.summaryLabel}>Active Time</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryStat}>
-            <Text style={styles.summaryValue}>{summary.workoutCount}</Text>
-            <Text style={styles.summaryLabel}>Workouts</Text>
-          </View>
-        </ThemedView>
-
-        <StepsCard
-          dateIso={selectedDateIso}
-          totalSteps={summary.totalSteps}
-          weightKg={currentWeightKg}
-          isSaving={saveStepsMutation.isPending}
-          onSaveSteps={(payload) => {
-            setMutationError(null);
-            saveStepsMutation.mutate(payload, {
-              onError: (err) => handleMutationError(err, 'Could not save steps.'),
+        renderItem={({ item: row }) => {
+          if (row.kind === 'history') {
+            return renderHistoryRow(row.item);
+          }
+          if (row.kind === 'catalog') {
+            const item = row.item;
+            const previewBurn = calculateWorkoutBurnKcal({
+              met: item.met,
+              weightKg: currentWeightKg,
+              durationMinutes: 30,
             });
-          }}
-        />
-
-        <View style={styles.searchBox}>
-          <TextInput
-            value={searchText}
-            onChangeText={setSearchText}
-            placeholder="Search 100+ workouts (e.g. running, yoga, cycling)"
-            placeholderTextColor="#64748B"
-            style={styles.searchInput}
-            accessibilityLabel="Search workouts"
-          />
-          {searchText.length > 0 && (
-            <Pressable
-              onPress={() => setSearchText('')}
-              style={styles.clearButton}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <Text style={styles.clearText}>Clear</Text>
-            </Pressable>
-          )}
-        </View>
-
-        <View style={styles.segmentRow}>
-          {(
-            [
-              { key: 'popular', label: 'Popular' },
-              { key: 'history', label: 'History' },
-              { key: 'custom', label: 'My Workouts' },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.key;
             return (
               <Pressable
-                key={tab.key}
-                onPress={() => setActiveTab(tab.key)}
-                style={[styles.segmentButton, active && styles.segmentButtonActive]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
+                onPress={() =>
+                  handleOpenActivity({
+                    workoutCatalogId: item.id,
+                    name: item.name,
+                    category: item.category,
+                    met: item.met,
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Log ${item.name}`}
               >
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                  {tab.label}
-                </Text>
+                <ThemedView type="backgroundElement" style={styles.listCard}>
+                  <View style={styles.cardMain}>
+                    <Text style={styles.cardTitle}>{item.name}</Text>
+                    <Text style={styles.cardSubtitle}>
+                      {item.category} • MET {item.met.toFixed(1)} • ~{previewBurn} kcal / 30 min
+                    </Text>
+                  </View>
+                  <View style={styles.logPill}>
+                    <Text style={styles.logPillText}>+ Log</Text>
+                  </View>
+                </ThemedView>
               </Pressable>
             );
-          })}
-        </View>
+          }
 
-        {activeTab === 'popular' && (
-          <>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.categoryStrip}
-            >
-              {WORKOUT_CATEGORIES.map((category) => {
-                const active = selectedCategory === category;
-                return (
-                  <Pressable
-                    key={category}
-                    onPress={() => setSelectedCategory(category)}
-                    style={[styles.categoryChip, active && styles.categoryChipActive]}
-                    accessibilityRole="button"
-                  >
-                    <Text
-                      style={[styles.categoryChipText, active && styles.categoryChipTextActive]}
-                    >
-                      {category}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {catalogQuery.isPending ? (
+          const custom = row.item;
+          const previewBurn = calculateWorkoutBurnKcal({
+            met: custom.met,
+            weightKg: currentWeightKg,
+            durationMinutes: 30,
+          });
+          return (
+            <ThemedView type="backgroundElement" style={styles.listCard}>
+              <Pressable
+                onPress={() =>
+                  handleOpenActivity({
+                    workoutCatalogId: null,
+                    name: custom.name,
+                    category: custom.category,
+                    met: custom.met,
+                  })
+                }
+                style={styles.cardMain}
+                accessibilityRole="button"
+                accessibilityLabel={`Log ${custom.name}`}
+              >
+                <Text style={styles.cardTitle}>{custom.name}</Text>
+                <Text style={styles.cardSubtitle}>
+                  {custom.category} • MET {custom.met.toFixed(1)} • ~{previewBurn} kcal / 30 min
+                </Text>
+              </Pressable>
+              <View style={styles.historyActions}>
+                <Pressable
+                  onPress={() =>
+                    handleOpenActivity({
+                      workoutCatalogId: null,
+                      name: custom.name,
+                      category: custom.category,
+                      met: custom.met,
+                    })
+                  }
+                  style={styles.logPill}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.logPillText}>+ Log</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setMutationError(null);
+                    deleteCustomMutation.mutate(custom.id, {
+                      onError: (err) =>
+                        handleMutationError(err, 'Could not delete custom workout.'),
+                    });
+                  }}
+                  style={styles.deleteButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete custom ${custom.name}`}
+                >
+                  <Text style={styles.deleteText}>Delete</Text>
+                </Pressable>
+              </View>
+            </ThemedView>
+          );
+        }}
+        ListEmptyComponent={
+          activeTab === 'popular' ? (
+            catalogQuery.isPending ? (
               <WorkoutListSkeleton />
             ) : catalogQuery.isError ? (
               <ErrorStateCard
@@ -323,7 +473,7 @@ export default function WorkoutTabScreen() {
                 }
                 onRetry={() => void catalogQuery.refetch()}
               />
-            ) : catalogQuery.data.length === 0 ? (
+            ) : (
               <ThemedView type="backgroundElement" style={styles.emptyCard}>
                 <ThemedText type="subtitle">No matching workouts</ThemedText>
                 <Text style={styles.emptyText}>
@@ -337,51 +487,9 @@ export default function WorkoutTabScreen() {
                   <Text style={styles.createCtaText}>+ Create Custom Workout</Text>
                 </Pressable>
               </ThemedView>
-            ) : (
-              <View style={styles.listStack}>
-                {catalogQuery.data.map((item) => {
-                  const previewBurn = calculateWorkoutBurnKcal({
-                    met: item.met,
-                    weightKg: currentWeightKg,
-                    durationMinutes: 30,
-                  });
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() =>
-                        handleOpenActivity({
-                          workoutCatalogId: item.id,
-                          name: item.name,
-                          category: item.category,
-                          met: item.met,
-                        })
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`Log ${item.name}`}
-                    >
-                      <ThemedView type="backgroundElement" style={styles.listCard}>
-                        <View style={styles.cardMain}>
-                          <Text style={styles.cardTitle}>{item.name}</Text>
-                          <Text style={styles.cardSubtitle}>
-                            {item.category} • MET {item.met.toFixed(1)} • ~{previewBurn} kcal / 30
-                            min
-                          </Text>
-                        </View>
-                        <View style={styles.logPill}>
-                          <Text style={styles.logPillText}>+ Log</Text>
-                        </View>
-                      </ThemedView>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-          </>
-        )}
-
-        {activeTab === 'history' && (
-          <>
-            {dashboardQuery.isPending ? (
+            )
+          ) : activeTab === 'history' ? (
+            dashboardQuery.isPending ? (
               <WorkoutListSkeleton />
             ) : dashboardQuery.isError ? (
               <ErrorStateCard
@@ -393,116 +501,36 @@ export default function WorkoutTabScreen() {
                 }
                 onRetry={() => void dashboardQuery.refetch()}
               />
-            ) : filteredHistory.length === 0 ? (
+            ) : (
               <ThemedView type="backgroundElement" style={styles.emptyCard}>
                 <ThemedText type="subtitle">No workout history yet</ThemedText>
                 <Text style={styles.emptyText}>
                   Pick an activity from Popular or My Workouts to log your first session.
                 </Text>
               </ThemedView>
-            ) : (
-              <View style={styles.listStack}>{filteredHistory.map(renderHistoryRow)}</View>
-            )}
-          </>
-        )}
-
-        {activeTab === 'custom' && (
-          <>
-            <Pressable
-              onPress={() => setCustomModalVisible(true)}
-              style={styles.newCustomBanner}
-              accessibilityRole="button"
-              accessibilityLabel="New Custom Workout"
-            >
-              <Text style={styles.newCustomText}>+ Create Custom Workout</Text>
-            </Pressable>
-
-            {dashboardQuery.isPending ? (
-              <WorkoutListSkeleton />
-            ) : dashboardQuery.isError ? (
-              <ErrorStateCard
-                title="Could not load custom workouts"
-                message={
-                  dashboardQuery.error instanceof AppError
-                    ? dashboardQuery.error.userMessage
-                    : 'Check your connection and try again.'
-                }
-                onRetry={() => void dashboardQuery.refetch()}
-              />
-            ) : filteredCustomWorkouts.length === 0 ? (
-              <ThemedView type="backgroundElement" style={styles.emptyCard}>
-                <ThemedText type="subtitle">No custom workouts yet</ThemedText>
-                <Text style={styles.emptyText}>
-                  Create custom activities for sports or routines tailored to you.
-                </Text>
-              </ThemedView>
-            ) : (
-              <View style={styles.listStack}>
-                {filteredCustomWorkouts.map((custom) => {
-                  const previewBurn = calculateWorkoutBurnKcal({
-                    met: custom.met,
-                    weightKg: currentWeightKg,
-                    durationMinutes: 30,
-                  });
-                  return (
-                    <ThemedView key={custom.id} type="backgroundElement" style={styles.listCard}>
-                      <Pressable
-                        onPress={() =>
-                          handleOpenActivity({
-                            workoutCatalogId: null,
-                            name: custom.name,
-                            category: custom.category,
-                            met: custom.met,
-                          })
-                        }
-                        style={styles.cardMain}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Log ${custom.name}`}
-                      >
-                        <Text style={styles.cardTitle}>{custom.name}</Text>
-                        <Text style={styles.cardSubtitle}>
-                          {custom.category} • MET {custom.met.toFixed(1)} • ~{previewBurn} kcal / 30
-                          min
-                        </Text>
-                      </Pressable>
-                      <View style={styles.historyActions}>
-                        <Pressable
-                          onPress={() =>
-                            handleOpenActivity({
-                              workoutCatalogId: null,
-                              name: custom.name,
-                              category: custom.category,
-                              met: custom.met,
-                            })
-                          }
-                          style={styles.logPill}
-                          accessibilityRole="button"
-                        >
-                          <Text style={styles.logPillText}>+ Log</Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => {
-                            setMutationError(null);
-                            deleteCustomMutation.mutate(custom.id, {
-                              onError: (err) =>
-                                handleMutationError(err, 'Could not delete custom workout.'),
-                            });
-                          }}
-                          style={styles.deleteButton}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Delete custom ${custom.name}`}
-                        >
-                          <Text style={styles.deleteText}>Delete</Text>
-                        </Pressable>
-                      </View>
-                    </ThemedView>
-                  );
-                })}
-              </View>
-            )}
-          </>
-        )}
-      </ScrollView>
+            )
+          ) : dashboardQuery.isPending ? (
+            <WorkoutListSkeleton />
+          ) : dashboardQuery.isError ? (
+            <ErrorStateCard
+              title="Could not load custom workouts"
+              message={
+                dashboardQuery.error instanceof AppError
+                  ? dashboardQuery.error.userMessage
+                  : 'Check your connection and try again.'
+              }
+              onRetry={() => void dashboardQuery.refetch()}
+            />
+          ) : (
+            <ThemedView type="backgroundElement" style={styles.emptyCard}>
+              <ThemedText type="subtitle">No custom workouts yet</ThemedText>
+              <Text style={styles.emptyText}>
+                Create custom activities for sports or routines tailored to you.
+              </Text>
+            </ThemedView>
+          )
+        }
+      />
 
       <LogWorkoutModal
         key={selectedActivity?.name ?? 'none'}
@@ -535,7 +563,9 @@ export default function WorkoutTabScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 16, gap: 14, paddingBottom: 36 },
+  content: { padding: 16, gap: 10, paddingBottom: 36 },
+  headerStack: { gap: 14, marginBottom: 4 },
+  itemSpacer: { height: 10 },
   bannerError: {
     backgroundColor: 'rgba(239, 68, 68, 0.14)',
     borderWidth: 1,

@@ -263,6 +263,10 @@ export default function FoodSearchScreen() {
             data={searchQuery.data}
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
+            removeClippedSubviews
+            initialNumToRender={12}
+            maxToRenderPerBatch={10}
+            windowSize={7}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
               <View style={styles.emptyBox}>

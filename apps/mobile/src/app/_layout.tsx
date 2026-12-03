@@ -12,7 +12,6 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { QueryProvider } from '@/providers/QueryProvider';
 
 initMobileSentry();
-initNotificationsHandler();
 SplashScreen.preventAutoHideAsync();
 
 function AuthGate() {
@@ -25,6 +24,11 @@ function AuthGate() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [isLoading]);
+
+  useEffect(() => {
+    // Defer notification channel/handler setup until after initial mount for faster cold start
+    initNotificationsHandler();
+  }, []);
 
   useEffect(() => {
     setCurrentScreenName(segments.join('/') || 'root');
@@ -98,6 +102,7 @@ function AuthGate() {
       <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
       <Stack.Screen name="food-search" options={{ presentation: 'modal' }} />
       <Stack.Screen name="scan" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="legal" options={{ presentation: 'modal' }} />
       <Stack.Screen name="recipe/[id]" />
     </Stack>
   );
