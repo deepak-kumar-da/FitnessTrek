@@ -13,9 +13,11 @@
   - `supabase/migrations/202612030006_recipes_phase5.sql`: Adds trigram/GIN/macro/calorie indexes on `recipes` & `favorites` and configures the `recipe-images` Storage bucket.
   - `supabase/migrations/202612030007_progress_and_account.sql`: Adds `v_daily_progress_summary`, `get_progress_series(p_granularity, p_end_date)`, `get_progress_overview(p_end_date)`, and `delete_my_data()` SQL functions executed server-side via Postgres RPC.
   - `supabase/migrations/202612030008_hardening_lww_and_logs.sql`: Enforces `updated_at` last-write-wins updates in `set_updated_at()` and defines 7-day SQL error views (`v_top_errors_7d`, `v_top_errors_by_screen_7d`).
+  - `supabase/migrations/202612030009_fix_progress_rpc_ambiguity.sql`: Recreates `get_progress_series(text, date)` and `get_progress_overview(date)` with `#variable_conflict use_column`, distinct CTE aliases, and qualified column references to eliminate Postgres `42702` column ambiguity.
   - `supabase/functions/delete-account/index.ts`: Verified-JWT Edge Function using service-role server-side to remove user Storage files, user database rows, and `auth.users` account.
   - `supabase/seed_workout_catalog.sql`: Idempotent SQL seed of 104 MET Compendium activities.
   - `scripts/test-rls.mjs`: Two-user RLS verification script.
+  - `scripts/test-progress-rpcs.mjs`: Live Supabase verification script exercising `get_progress_series`, `get_progress_overview`, `set_updated_at` LWW, and `delete_my_data` against sample rows.
 - **Shared Package (`packages/shared`):**
   - `src/types.ts`, `src/calorieMath.ts`, `src/validators.ts`, `src/logger.ts`, `src/errors.ts`, `src/sync.ts`: Mifflin-St Jeor BMR, TDEE, daily calorie goal (`>= 1200 kcal/day`), macro split, meal calorie shares, food/recipe scaling, BMI & CSV helpers, typed error classes (`NetworkError`, `AuthError`, `ValidationError`, `ServerError`), `retryWithBackoff`, `resolveLastWriteWins` / `mergeRecordsLww`, and Sentry/client-log logger hooks.
 - **Mobile (`apps/mobile` — Expo SDK 58 / Expo Router):**
@@ -50,6 +52,8 @@ pnpm typecheck
 pnpm lint
 pnpm format:check
 pnpm test
-# Python ETL tests:
+# Python ETL & SQL migration tests:
 data/.venv/Scripts/pytest.exe data/tests -v
+# Live Supabase Progress RPC verification (after applying migration 0009):
+node --env-file=data/.env --env-file=apps/mobile/.env scripts/test-progress-rpcs.mjs
 ```

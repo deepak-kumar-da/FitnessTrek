@@ -2,6 +2,13 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.8.1] - Phase 6 Progress RPC Bugfix
+
+### Fixed
+
+- Added migration `202612030009_fix_progress_rpc_ambiguity.sql` recreating `get_progress_series(text, date)` and `get_progress_overview(date)` with `#variable_conflict use_column`, distinct internal CTE column aliases, and full table-alias qualification to eliminate Postgres `42702` (`column reference "burned_kcal" is ambiguous`) errors without modifying historical migrations.
+- Added static SQL function regression tests (`data/tests/test_sql_migrations.py`) and live Supabase sample-row RPC verification script (`scripts/test-progress-rpcs.mjs`).
+
 ## [0.8.0] - Phase 7: Offline, Sync, Errors, and Logs
 
 ### Added
