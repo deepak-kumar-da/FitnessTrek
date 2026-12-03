@@ -6,7 +6,9 @@ import {
   calculateMacroSplit,
   calculateMealBudgets,
   calculateTdee,
+  calculateWorkoutBurnKcal,
   cmToIn,
+  estimateStepsBurnKcal,
   getWeekDates,
   inToCm,
   kgToLb,
@@ -15,8 +17,9 @@ import {
   scaleFoodNutrition,
   shiftIsoDate,
   summarizeDailyTracker,
+  summarizeDailyWorkouts,
 } from './calorieMath';
-import type { FoodLog, WaterLog } from './types';
+import type { FoodLog, WaterLog, WorkoutLog } from './types';
 
 describe('calorieMath', () => {
   it('computes Mifflin-St Jeor BMR accurately for male, female, and other', () => {
@@ -239,5 +242,84 @@ describe('calorieMath', () => {
   it('converts metric and imperial units reversibly', () => {
     expect(lbToKg(kgToLb(72.5))).toBeCloseTo(72.5, 4);
     expect(inToCm(cmToIn(175))).toBeCloseTo(175, 4);
+  });
+
+  it('computes MET workout burn matching hand formula across 3 workouts', () => {
+    // Workout 1: Running 6 mph (MET 9.8), 70 kg, 30 min = 9.8 * 70 * 0.5 = 343.0 kcal
+    expect(calculateWorkoutBurnKcal({ met: 9.8, weightKg: 70, durationMinutes: 30 })).toBeCloseTo(
+      343,
+      1,
+    );
+
+    // Workout 2: Walking brisk 3.5 mph (MET 4.3), 72 kg, 45 min = 4.3 * 72 * 0.75 = 232.2 kcal
+    expect(calculateWorkoutBurnKcal({ met: 4.3, weightKg: 72, durationMinutes: 45 })).toBeCloseTo(
+      232.2,
+      1,
+    );
+
+    // Workout 3: Hatha yoga (MET 2.5), 64 kg, 60 min = 2.5 * 64 * 1.0 = 160.0 kcal
+    expect(calculateWorkoutBurnKcal({ met: 2.5, weightKg: 64, durationMinutes: 60 })).toBeCloseTo(
+      160,
+      1,
+    );
+  });
+
+  it('summarizes daily workouts, steps, and burned calories while ignoring soft-deleted rows', () => {
+    expect(estimateStepsBurnKcal(7000, 70)).toBe(280);
+
+    const workoutLogs: WorkoutLog[] = [
+      {
+        id: 'wo-1',
+        user_id: 'u1',
+        workout_catalog_id: 'cat-1',
+        name: 'Running, 6 mph (10 min/mile)',
+        category: 'Running',
+        met: 9.8,
+        duration_minutes: 30,
+        burned_kcal: 343,
+        steps: null,
+        logged_at: '2026-12-03',
+        created_at: '2026-12-03T07:00:00Z',
+        updated_at: '2026-12-03T07:00:00Z',
+        deleted_at: null,
+      },
+      {
+        id: 'wo-steps',
+        user_id: 'u1',
+        workout_catalog_id: null,
+        name: 'Daily Steps',
+        category: 'Steps',
+        met: 0,
+        duration_minutes: 0,
+        burned_kcal: 200,
+        steps: 5000,
+        logged_at: '2026-12-03',
+        created_at: '2026-12-03T18:00:00Z',
+        updated_at: '2026-12-03T18:00:00Z',
+        deleted_at: null,
+      },
+      {
+        id: 'wo-del',
+        user_id: 'u1',
+        workout_catalog_id: null,
+        name: 'Deleted Workout',
+        category: 'Cycling',
+        met: 8,
+        duration_minutes: 20,
+        burned_kcal: 200,
+        steps: null,
+        logged_at: '2026-12-03',
+        created_at: '2026-12-03T08:00:00Z',
+        updated_at: '2026-12-03T08:00:00Z',
+        deleted_at: '2026-12-03T08:05:00Z',
+      },
+    ];
+
+    expect(summarizeDailyWorkouts(workoutLogs)).toEqual({
+      totalBurnedKcal: 543,
+      totalDurationMinutes: 30,
+      totalSteps: 5000,
+      workoutCount: 1,
+    });
   });
 });

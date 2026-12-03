@@ -3,6 +3,7 @@ import type {
   ActivityLevel,
   CalorieGoalResult,
   DailyTrackerSummary,
+  DailyWorkoutSummary,
   FoodLog,
   Gender,
   MacroSplitRatio,
@@ -10,7 +11,39 @@ import type {
   MealType,
   WaterLog,
   WeekDayItem,
+  WorkoutLog,
 } from './types';
+
+export const WORKOUT_CATEGORIES = [
+  'All',
+  'Running',
+  'Walking',
+  'Cycling',
+  'Strength & Conditioning',
+  'HIIT & Cardio',
+  'Swimming',
+  'Yoga & Flexibility',
+  'Sports',
+  'Dance',
+  'Hiking & Outdoor',
+  'Winter & Skates',
+  'Daily & Home',
+] as const;
+
+export const CUSTOM_WORKOUT_CATEGORIES = [
+  'Running',
+  'Walking',
+  'Cycling',
+  'Strength & Conditioning',
+  'HIIT & Cardio',
+  'Swimming',
+  'Yoga & Flexibility',
+  'Sports',
+  'Dance',
+  'Custom',
+] as const;
+
+export const DEFAULT_DAILY_STEP_GOAL = 8000;
 
 export const MIN_DAILY_KCAL_GOAL = 1200;
 export const KCAL_PER_KG_BODY_WEIGHT = 7700;
@@ -386,4 +419,84 @@ export function mlToFlOz(ml: number): number {
 
 export function flOzToMl(flOz: number): number {
   return flOz * 29.5735295625;
+}
+
+export interface WorkoutBurnInput {
+  met: number;
+  weightKg: number;
+  durationMinutes: number;
+}
+
+/**
+ * Calculates calories burned using the Compendium MET formula:
+ * calories burned = MET * weight_kg * (duration_minutes / 60).
+ */
+export function calculateWorkoutBurnKcal(input: WorkoutBurnInput): number {
+  if (!Number.isFinite(input.met) || input.met < 0) {
+    throw new AppError('MET value must be zero or positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'MET value must be greater than or equal to 0.',
+    });
+  }
+  if (!Number.isFinite(input.weightKg) || input.weightKg <= 0) {
+    throw new AppError('Weight must be positive to compute workout burn', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Weight must be greater than zero.',
+    });
+  }
+  if (!Number.isFinite(input.durationMinutes) || input.durationMinutes < 0) {
+    throw new AppError('Workout duration must be zero or positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Duration cannot be negative.',
+    });
+  }
+
+  const hours = input.durationMinutes / 60;
+  return Number((input.met * input.weightKg * hours).toFixed(1));
+}
+
+/**
+ * Estimates walking calories burned from daily step count scaled by body weight.
+ * Baseline is ~0.04 kcal/step at 70 kg.
+ */
+export function estimateStepsBurnKcal(steps: number, weightKg: number): number {
+  if (!Number.isFinite(steps) || steps < 0) {
+    throw new AppError('Steps must be zero or positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Step count cannot be negative.',
+    });
+  }
+  if (!Number.isFinite(weightKg) || weightKg <= 0) {
+    throw new AppError('Weight must be positive to estimate step burn', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Weight must be greater than zero.',
+    });
+  }
+  return Math.round(steps * 0.04 * (weightKg / 70));
+}
+
+export function summarizeDailyWorkouts(logs: readonly WorkoutLog[]): DailyWorkoutSummary {
+  let totalBurnedKcal = 0;
+  let totalDurationMinutes = 0;
+  let totalSteps = 0;
+  let workoutCount = 0;
+
+  for (const log of logs) {
+    if (log.deleted_at !== null) {
+      continue;
+    }
+    totalBurnedKcal += log.burned_kcal;
+    totalDurationMinutes += log.duration_minutes;
+    totalSteps += log.steps ?? 0;
+    if (log.duration_minutes > 0 || log.category !== 'Steps') {
+      workoutCount += 1;
+    }
+  }
+
+  return {
+    totalBurnedKcal: Number(totalBurnedKcal.toFixed(1)),
+    totalDurationMinutes,
+    totalSteps,
+    workoutCount,
+  };
 }

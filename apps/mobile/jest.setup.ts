@@ -46,3 +46,17 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
     return React.createElement(React.Fragment, null, children);
   };
 });
+
+jest.mock('react-native-health-connect', () => ({
+  SdkAvailabilityStatus: {
+    SDK_UNAVAILABLE: 1,
+    SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED: 2,
+    SDK_AVAILABLE: 3,
+  },
+  getSdkStatus: jest.fn(async () => 1),
+  initialize: jest.fn(async () => false),
+  getGrantedPermissions: jest.fn(async () => []),
+  requestPermission: jest.fn(async () => []),
+  aggregateRecord: jest.fn(async () => ({ COUNT_TOTAL: 0, dataOrigins: [] })),
+  openHealthConnectSettings: jest.fn(),
+}));

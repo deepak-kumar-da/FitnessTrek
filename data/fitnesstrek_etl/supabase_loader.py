@@ -7,6 +7,7 @@ from typing import Iterable, Sequence
 import httpx
 
 from .normalize import FoodRecord, RecipeRecord
+from .workout_catalog import WorkoutCatalogEntry
 
 
 class SupabaseLoaderError(RuntimeError):
@@ -178,3 +179,19 @@ class SupabaseRestLoader:
         )
         data = response.json()
         return list(data) if isinstance(data, list) else []
+
+    def upsert_workout_catalog(self, activities: Sequence[WorkoutCatalogEntry]) -> int:
+        if not activities:
+            return 0
+        total_upserted = 0
+        payloads = [entry.to_row() for entry in activities]
+        for batch in chunked(payloads, self.batch_size):
+            self._request_with_retry(
+                "POST",
+                "/workout_catalog",
+                params={"on_conflict": "name"},
+                json_body=batch,
+                extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+            )
+            total_upserted += len(batch)
+        return total_upserted

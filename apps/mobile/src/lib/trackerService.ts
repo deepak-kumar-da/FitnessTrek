@@ -1,7 +1,5 @@
 import {
-  AppError,
   calculateDailyCalorieGoal,
-  logger,
   normalizeFoodSearchQuery,
   type FoodItem,
   type FoodLog,
@@ -13,6 +11,7 @@ import {
 } from '@fitnesstrek/shared';
 import * as Crypto from 'expo-crypto';
 import { getSupabaseClient } from './supabase';
+import { mapSupabaseError } from './supabaseErrors';
 
 export interface DailyTrackerData {
   foodLogs: FoodLog[];
@@ -21,30 +20,7 @@ export interface DailyTrackerData {
   latestWeightLog: WeightLog | null;
 }
 
-function mapTrackerError(contextMessage: string, error: unknown): AppError {
-  if (error instanceof AppError) {
-    return error;
-  }
-
-  const rawMessage =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'object' && error !== null && 'message' in error
-        ? String((error as { message: unknown }).message)
-        : 'Unexpected database error';
-
-  const isNetwork = /network|fetch|timeout|failed to connect/i.test(rawMessage);
-  const code = isNetwork ? 'NETWORK_ERROR' : 'SERVER_ERROR';
-
-  logger.error(contextMessage, error, { code });
-
-  return new AppError(rawMessage, {
-    code,
-    userMessage: isNetwork ? 'Connection lost. Check your network and tap Retry.' : contextMessage,
-    retryable: true,
-    cause: error,
-  });
-}
+const mapTrackerError = mapSupabaseError;
 
 export function generateUuid(): string {
   return Crypto.randomUUID();

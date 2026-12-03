@@ -2,6 +2,16 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.5.0] - Phase 4: Workouts
+
+### Added
+
+- Added migration `202612030005_workout_phase4.sql` with `workout_catalog.is_popular`, `idx_workout_catalog_name_trgm`, and user-owned `custom_workouts` table with RLS policies.
+- Seeded 104 public MET Compendium activities across 12 categories via `supabase/seed_workout_catalog.sql`, `data/fitnesstrek_etl/workout_catalog.py`, and idempotent `data/seed_workouts.py` with `pytest` tests (`data/tests/test_seed_workouts.py`).
+- Added `WorkoutCatalogItem`, `CustomWorkout`, `WorkoutLogCreateInput`, `DailyWorkoutSummary`, `WORKOUT_CATEGORIES`, `calculateWorkoutBurnKcal` (`MET * weight_kg * hours`), `estimateStepsBurnKcal`, and `summarizeDailyWorkouts` to `@fitnesstrek/shared` with Vitest unit tests.
+- Integrated `react-native-health-connect` behind `EXPO_PUBLIC_ENABLE_HEALTH_CONNECT` in `apps/mobile/src/lib/{featureFlags.ts,healthConnect.ts}`, configured Android permissions/plugin in `app.json`, and provided manual step entry fallback that stays functional when Health Connect permission is denied or unavailable.
+- Built Workout tab (`apps/mobile/src/app/(tabs)/workout.tsx`), `workoutService.ts`, `useWorkouts.ts` (optimistic updates + syncing Tracker `burnedKcal` and `remainingKcal`), `LogWorkoutModal`, `CustomWorkoutModal`, `StepsCard`, `WorkoutSkeletons`, and Jest tests (`apps/mobile/__tests__/Workout.test.tsx`).
+
 ## [0.4.0] - Phase 3: Tracker Screen
 
 ### Added

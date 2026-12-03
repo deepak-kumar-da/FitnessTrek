@@ -106,6 +106,35 @@ export interface WeightLog {
   deleted_at: string | null;
 }
 
+export interface WorkoutCatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  met: number;
+  is_popular: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CustomWorkout {
+  id: string;
+  user_id: string;
+  name: string;
+  category: string;
+  met: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface CustomWorkoutCreateInput {
+  id: string;
+  user_id: string;
+  name: string;
+  category: string;
+  met: number;
+}
+
 export interface WorkoutLog {
   id: string;
   user_id: string;
@@ -120,6 +149,26 @@ export interface WorkoutLog {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+export interface WorkoutLogCreateInput {
+  id: string;
+  user_id: string;
+  workout_catalog_id: string | null;
+  name: string;
+  category: string;
+  met: number;
+  duration_minutes: number;
+  burned_kcal: number;
+  steps?: number | null;
+  logged_at: string;
+}
+
+export interface DailyWorkoutSummary {
+  totalBurnedKcal: number;
+  totalDurationMinutes: number;
+  totalSteps: number;
+  workoutCount: number;
 }
 
 export interface MacroSplitRatio {
