@@ -43,3 +43,4 @@ data/raw/
 # OS & Editors
 .DS_Store
 Thumbs.db
+supabase/.temp/
