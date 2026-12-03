@@ -1,6 +1,6 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 6 — Progress & Settings (Completed)
+**Current Phase:** Phase 7 — Offline, Sync, Errors & Logs (Completed)
 
 ## What Exists
 
@@ -12,13 +12,16 @@
   - `supabase/migrations/202612030005_workout_phase4.sql`: Adds `is_popular` + trigram search index to `workout_catalog`, plus user-owned `custom_workouts` table with RLS policies.
   - `supabase/migrations/202612030006_recipes_phase5.sql`: Adds trigram/GIN/macro/calorie indexes on `recipes` & `favorites` and configures the `recipe-images` Storage bucket.
   - `supabase/migrations/202612030007_progress_and_account.sql`: Adds `v_daily_progress_summary`, `get_progress_series(p_granularity, p_end_date)`, `get_progress_overview(p_end_date)`, and `delete_my_data()` SQL functions executed server-side via Postgres RPC.
+  - `supabase/migrations/202612030008_hardening_lww_and_logs.sql`: Enforces `updated_at` last-write-wins updates in `set_updated_at()` and defines 7-day SQL error views (`v_top_errors_7d`, `v_top_errors_by_screen_7d`).
   - `supabase/functions/delete-account/index.ts`: Verified-JWT Edge Function using service-role server-side to remove user Storage files, user database rows, and `auth.users` account.
   - `supabase/seed_workout_catalog.sql`: Idempotent SQL seed of 104 MET Compendium activities.
   - `scripts/test-rls.mjs`: Two-user RLS verification script.
 - **Shared Package (`packages/shared`):**
-  - `src/types.ts`, `src/calorieMath.ts`, `src/validators.ts`, `src/logger.ts`, `src/errors.ts`: Mifflin-St Jeor BMR, TDEE, daily calorie goal (`>= 1200 kcal/day`, below-BMR warning), macro split, meal calorie shares (`25/30/30/15%`), food scaling, daily tracker summary, workout burn (`MET * weight_kg * hours`), step calorie estimates, daily workout summaries, recipe ingredient/nutrition scaling, Storage image path builder, BMI calculation (`calculateBmi`, `calculateHealthyWeightRangeKg`), CSV export serialization (`buildUserDataExportCsv`), week-strip helpers, and unit conversions, with Vitest unit tests.
+  - `src/types.ts`, `src/calorieMath.ts`, `src/validators.ts`, `src/logger.ts`, `src/errors.ts`, `src/sync.ts`: Mifflin-St Jeor BMR, TDEE, daily calorie goal (`>= 1200 kcal/day`), macro split, meal calorie shares, food/recipe scaling, BMI & CSV helpers, typed error classes (`NetworkError`, `AuthError`, `ValidationError`, `ServerError`), `retryWithBackoff`, `resolveLastWriteWins` / `mergeRecordsLww`, and Sentry/client-log logger hooks.
 - **Mobile (`apps/mobile` — Expo SDK 58 / Expo Router):**
   - Auth & Onboarding: Supabase client (`expo-secure-store`), `AuthProvider`, Email & Google OAuth sign-in, 3-step onboarding wizard, Settings screen.
+  - Offline Persistence, Sync Queue & Observability (`src/providers/QueryProvider.tsx`, `src/lib/{networkStatus.ts,offlineQueue.ts,appLogQueue.ts,sentry.ts,supabaseErrors.ts}`, `src/components/SyncStatusPill.tsx`):
+    - AsyncStorage-persisted TanStack Query cache (`PersistQueryClientProvider`), NetInfo reconnect detection, idempotent (`onConflict: 'id'`) `updated_at` LWW mutation replay queue, header `SyncStatusPill` (`Synced` / `Syncing` / `Offline` / `Sync Error`), batched `app_logs` uploader, and Sentry release/dist + `getSentryExpoConfig` source map wiring (`docs/TESTING.md`).
   - Tracker (`src/app/(tabs)/tracker.tsx`, `src/app/food-search.tsx`, `src/components/tracker/*`, `src/hooks/useTracker.ts`, `src/lib/trackerService.ts`):
     - Week date strip (`WeekDateStrip`), remaining-calories SVG ring + macro bars (`CalorieBudgetCard`), Breakfast/Lunch/Dinner/Snacks sections (`MealSectionCard`) with 25/30/30/15% targets, swipe-to-delete + tap-to-edit (`EditFoodLogModal`).
     - Debounced food search (`food-search.tsx`) with serving/quantity picker and live nutrition preview.

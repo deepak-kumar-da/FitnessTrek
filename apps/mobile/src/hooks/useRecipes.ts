@@ -22,6 +22,7 @@ import {
   type RecipeSectionsData,
   type RecipesPageResult,
 } from '@/lib/recipeService';
+import { getIsOnline } from '@/lib/networkStatus';
 import { createFoodLog, generateUuid, type DailyTrackerData } from '@/lib/trackerService';
 import { trackerKeys } from './useTracker';
 
@@ -193,7 +194,9 @@ export function useLogRecipeMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: trackerKey });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: trackerKey });
+      }
     },
   });
 }

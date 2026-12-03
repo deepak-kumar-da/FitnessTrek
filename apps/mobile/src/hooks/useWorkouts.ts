@@ -24,6 +24,7 @@ import {
   upsertDailyStepsLog,
   type WorkoutDashboardData,
 } from '@/lib/workoutService';
+import { getIsOnline } from '@/lib/networkStatus';
 import { trackerKeys } from './useTracker';
 
 export const workoutKeys = {
@@ -137,8 +138,10 @@ export function useLogWorkoutMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: workoutKeys.all });
-      void queryClient.invalidateQueries({ queryKey: trackerKey });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+        void queryClient.invalidateQueries({ queryKey: trackerKey });
+      }
     },
   });
 }
@@ -195,8 +198,10 @@ export function useDeleteWorkoutLogMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: workoutKeys.all });
-      void queryClient.invalidateQueries({ queryKey: trackerKey });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+        void queryClient.invalidateQueries({ queryKey: trackerKey });
+      }
     },
   });
 }
@@ -284,8 +289,10 @@ export function useSaveDailyStepsMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: workoutKeys.all });
-      void queryClient.invalidateQueries({ queryKey: trackerKey });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+        void queryClient.invalidateQueries({ queryKey: trackerKey });
+      }
     },
   });
 }

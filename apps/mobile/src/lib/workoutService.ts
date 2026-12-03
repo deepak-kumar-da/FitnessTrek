@@ -6,6 +6,7 @@ import type {
   WorkoutLogCreateInput,
 } from '@fitnesstrek/shared';
 import * as Crypto from 'expo-crypto';
+import { executeWithOfflineFallback } from './offlineQueue';
 import { getSupabaseClient } from './supabase';
 import { mapSupabaseError } from './supabaseErrors';
 
@@ -128,53 +129,78 @@ export async function fetchWorkoutDashboardData(
 }
 
 export async function createWorkoutLog(input: WorkoutLogCreateInput): Promise<WorkoutLog> {
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase
-      .from('workout_logs')
-      .upsert(
-        {
-          id: input.id,
-          user_id: input.user_id,
-          workout_catalog_id: input.workout_catalog_id,
-          name: input.name,
-          category: input.category,
-          met: input.met,
-          duration_minutes: input.duration_minutes,
-          burned_kcal: input.burned_kcal,
-          steps: input.steps ?? null,
-          logged_at: input.logged_at,
-        },
-        { onConflict: 'id' },
-      )
-      .select('*')
-      .single();
+  const now = new Date().toISOString();
+  const payload = {
+    id: input.id,
+    user_id: input.user_id,
+    workout_catalog_id: input.workout_catalog_id,
+    name: input.name,
+    category: input.category,
+    met: input.met,
+    duration_minutes: input.duration_minutes,
+    burned_kcal: input.burned_kcal,
+    steps: input.steps ?? null,
+    logged_at: input.logged_at,
+    updated_at: now,
+  };
+  const localRecord: WorkoutLog = {
+    ...payload,
+    created_at: now,
+    deleted_at: null,
+  };
 
-    if (error || !data) {
-      throw mapSupabaseError('Could not save workout log.', error ?? new Error('Missing row'));
-    }
-
-    return data as WorkoutLog;
-  } catch (error) {
-    throw mapSupabaseError('Could not save workout log.', error);
-  }
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'workout_logs',
+      kind: 'upsert',
+      recordId: input.id,
+      userId: input.user_id,
+      updatedAt: now,
+      payload,
+    },
+    offlineFallbackResult: localRecord,
+    errorMessage: 'Could not save workout log.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase
+        .from('workout_logs')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (error || !data) {
+        throw mapSupabaseError('Could not save workout log.', error ?? new Error('Missing row'));
+      }
+      return data as WorkoutLog;
+    },
+  });
 }
 
 export async function softDeleteWorkoutLog(id: string, userId: string): Promise<void> {
-  try {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase
-      .from('workout_logs')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('user_id', userId);
-
-    if (error) {
-      throw mapSupabaseError('Could not delete workout log.', error);
-    }
-  } catch (error) {
-    throw mapSupabaseError('Could not delete workout log.', error);
-  }
+  const now = new Date().toISOString();
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'workout_logs',
+      kind: 'soft_delete',
+      recordId: id,
+      userId,
+      updatedAt: now,
+      deletedAt: now,
+      payload: {},
+    },
+    offlineFallbackResult: undefined,
+    errorMessage: 'Could not delete workout log.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase
+        .from('workout_logs')
+        .update({ deleted_at: now, updated_at: now })
+        .eq('id', id)
+        .eq('user_id', userId);
+      if (error) {
+        throw mapSupabaseError('Could not delete workout log.', error);
+      }
+    },
+  });
 }
 
 export async function upsertDailyStepsLog(input: {

@@ -1,5 +1,7 @@
 import * as Sentry from '@sentry/react-native';
 import { configureLogger, type LogContext, type LogLevel } from '@fitnesstrek/shared';
+import Constants from 'expo-constants';
+import { enqueueAppLog } from './appLogQueue';
 
 let initialized = false;
 
@@ -10,6 +12,15 @@ function mapSeverity(level: LogLevel): Sentry.SeverityLevel {
   return level;
 }
 
+export function getMobileReleaseIdentifier(): { release: string; dist: string } {
+  const version = Constants.expoConfig?.version ?? '0.1.0';
+  const build = Constants.nativeBuildVersion ?? '1';
+  return {
+    release: `fitnesstrek@${version}+${build}`,
+    dist: String(build),
+  };
+}
+
 export function initMobileSentry(): void {
   if (initialized) {
     return;
@@ -17,12 +28,16 @@ export function initMobileSentry(): void {
   initialized = true;
 
   const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
+  const hasDsn = Boolean(dsn && dsn.trim().length > 0);
   const environment = process.env.EXPO_PUBLIC_APP_ENV ?? (__DEV__ ? 'development' : 'production');
+  const { release, dist } = getMobileReleaseIdentifier();
 
-  if (dsn && dsn.trim().length > 0) {
+  if (hasDsn && dsn) {
     Sentry.init({
       dsn: dsn.trim(),
       environment,
+      release,
+      dist,
       debug: __DEV__,
       enableAutoSessionTracking: true,
       tracesSampleRate: __DEV__ ? 1.0 : 0.2,
@@ -31,6 +46,10 @@ export function initMobileSentry(): void {
 
   configureLogger({
     isDev: __DEV__,
+    reportErrorsInDev: hasDsn,
+    onLog(entry): void {
+      void enqueueAppLog(entry);
+    },
     reporter: {
       addBreadcrumb(breadcrumb): void {
         Sentry.addBreadcrumb({

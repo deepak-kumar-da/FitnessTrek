@@ -2,6 +2,16 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.8.0] - Phase 7: Offline, Sync, Errors, and Logs
+
+### Added
+
+- Added migration `202612030008_hardening_lww_and_logs.sql` enforcing `updated_at` last-write-wins updates in `set_updated_at()` and creating `v_top_errors_7d` and `v_top_errors_by_screen_7d` SQL views on `app_logs`.
+- Added typed error classes (`NetworkError`, `AuthError`, `ValidationError`, `ServerError`), `retryWithBackoff`, `resolveLastWriteWins`, `mergeRecordsLww`, and logger hooks in `@fitnesstrek/shared` (`errors.ts`, `sync.ts`, `logger.ts`, `errors.test.ts`).
+- Added persistent TanStack Query cache (`@tanstack/react-query-persist-client`, `AsyncStorage`), `NetInfo`-backed connectivity monitoring (`networkStatus.ts`), idempotent offline mutation queue (`offlineQueue.ts`), and header `SyncStatusPill` (`Synced` / `Syncing` / `Offline` / `Sync Error`).
+- Added batched `app_logs` telemetry uploader (`appLogQueue.ts`) and Sentry release/dist + `getSentryExpoConfig` source map wiring (`metro.config.js`, `app.json`, `sentry.ts`).
+- Added manual and QA scenarios in `docs/TESTING.md` and offline queue / LWW / telemetry Jest tests in `apps/mobile/__tests__/OfflineAndSync.test.tsx`.
+
 ## [0.7.0] - Phase 6: Progress and Settings
 
 ### Added

@@ -1,12 +1,30 @@
 export const APP_NAME = 'FitnessTrek';
 
-export { AppError, type AppErrorCode, type AppErrorOptions } from './errors';
+export {
+  AppError,
+  AuthError,
+  NetworkError,
+  ServerError,
+  ValidationError,
+  isRetryableError,
+  retryWithBackoff,
+  type AppErrorCode,
+  type AppErrorOptions,
+  type RetryBackoffOptions,
+} from './errors';
+export {
+  mergeRecordsLww,
+  resolveLastWriteWins,
+  type LwwResolution,
+  type TimestampedSyncRecord,
+} from './sync';
 export {
   configureLogger,
   createLogger,
   getLoggerConfig,
   logger,
   type LogContext,
+  type LogEntryEvent,
   type Logger,
   type LoggerConfig,
   type LogLevel,

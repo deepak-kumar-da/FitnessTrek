@@ -9,7 +9,9 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import { setAppLogUserId } from '@/lib/appLogQueue';
 import { fetchProfile, signOutCurrentUser } from '@/lib/profileService';
+import { clearOfflineQueue } from '@/lib/offlineQueue';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 
 export interface AuthContextValue {
@@ -34,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileError, setProfileError] = useState<AppError | null>(null);
 
   const loadProfileForSession = useCallback(async (activeSession: Session | null) => {
+    setAppLogUserId(activeSession?.user?.id ?? null);
     if (!activeSession?.user) {
       setProfile(null);
       setProfileError(null);
@@ -110,6 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await signOutCurrentUser();
+    setAppLogUserId(null);
+    await clearOfflineQueue();
     setSession(null);
     setProfile(null);
     setProfileError(null);

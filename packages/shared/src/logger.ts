@@ -17,9 +17,18 @@ export interface SentryReporter {
   captureException: (error: Error, context?: LogContext) => void;
 }
 
+export interface LogEntryEvent {
+  level: LogLevel;
+  message: string;
+  context?: LogContext;
+  errorMessage?: string;
+}
+
 export interface LoggerConfig {
   isDev: boolean;
   reporter?: SentryReporter;
+  reportErrorsInDev?: boolean;
+  onLog?: (entry: LogEntryEvent) => void;
 }
 
 export interface Logger {
@@ -62,7 +71,8 @@ function toError(error: unknown, fallbackMessage: string): Error {
 export function createLogger(getConfig: () => LoggerConfig = () => activeConfig): Logger {
   return {
     info(message: string, context?: LogContext): void {
-      const { isDev, reporter } = getConfig();
+      const { isDev, reporter, onLog } = getConfig();
+      onLog?.({ level: 'info', message, context });
       if (isDev) {
         if (context !== undefined) {
           console.info(`[INFO] ${message}`, context);
@@ -83,14 +93,17 @@ export function createLogger(getConfig: () => LoggerConfig = () => activeConfig)
     },
 
     warn(message: string, context?: LogContext): void {
-      const { isDev, reporter } = getConfig();
+      const { isDev, reporter, reportErrorsInDev, onLog } = getConfig();
+      onLog?.({ level: 'warn', message, context });
       if (isDev) {
         if (context !== undefined) {
           console.warn(`[WARN] ${message}`, context);
         } else {
           console.warn(`[WARN] ${message}`);
         }
-        return;
+        if (!reportErrorsInDev) {
+          return;
+        }
       }
 
       if (reporter) {
@@ -99,7 +112,11 @@ export function createLogger(getConfig: () => LoggerConfig = () => activeConfig)
     },
 
     error(message: string, error?: unknown, context?: LogContext): void {
-      const { isDev, reporter } = getConfig();
+      const { isDev, reporter, reportErrorsInDev, onLog } = getConfig();
+      const errorMessage =
+        error instanceof Error ? error.message : typeof error === 'string' ? error : undefined;
+      onLog?.({ level: 'error', message, context, errorMessage });
+
       if (isDev) {
         if (error !== undefined && context !== undefined) {
           console.error(`[ERROR] ${message}`, error, context);
@@ -110,22 +127,24 @@ export function createLogger(getConfig: () => LoggerConfig = () => activeConfig)
         } else {
           console.error(`[ERROR] ${message}`);
         }
-        return;
+        if (!reportErrorsInDev) {
+          return;
+        }
       }
 
       if (reporter) {
-        const mergedContext: LogContext | undefined =
+        const mergedContext: LogContext =
           error !== undefined && !(error instanceof Error)
             ? { ...context, originalError: error, logMessage: message }
             : context !== undefined
               ? { ...context, logMessage: message }
               : { logMessage: message };
 
-        if (error !== undefined) {
-          reporter.captureException(toError(error, message), mergedContext);
-        } else {
+        if (error === undefined) {
           reporter.captureMessage(message, 'error', mergedContext);
+          return;
         }
+        reporter.captureException(toError(error, message), mergedContext);
       }
     },
   };

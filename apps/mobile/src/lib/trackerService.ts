@@ -1,6 +1,7 @@
 import {
   calculateDailyCalorieGoal,
   normalizeFoodSearchQuery,
+  retryWithBackoff,
   type FoodItem,
   type FoodLog,
   type FoodLogCreateInput,
@@ -12,6 +13,7 @@ import {
 import * as Crypto from 'expo-crypto';
 import { getSupabaseClient } from './supabase';
 import { mapSupabaseError } from './supabaseErrors';
+import { executeWithOfflineFallback } from './offlineQueue';
 
 export interface DailyTrackerData {
   foodLogs: FoodLog[];
@@ -122,39 +124,55 @@ export async function searchFoods(rawQuery: string, limit = 25): Promise<FoodIte
 }
 
 export async function createFoodLog(input: FoodLogCreateInput): Promise<FoodLog> {
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase
-      .from('food_logs')
-      .upsert(
-        {
-          id: input.id,
-          user_id: input.user_id,
-          food_id: input.food_id,
-          recipe_id: input.recipe_id ?? null,
-          logged_at: input.logged_at,
-          meal_type: input.meal_type,
-          quantity: input.quantity,
-          name: input.name,
-          kcal: input.kcal,
-          protein: input.protein,
-          carbs: input.carbs,
-          fat: input.fat,
-          serving: input.serving,
-        },
-        { onConflict: 'id' },
-      )
-      .select('*')
-      .single();
+  const now = new Date().toISOString();
+  const payload = {
+    id: input.id,
+    user_id: input.user_id,
+    food_id: input.food_id,
+    recipe_id: input.recipe_id ?? null,
+    logged_at: input.logged_at,
+    meal_type: input.meal_type,
+    quantity: input.quantity,
+    name: input.name,
+    kcal: input.kcal,
+    protein: input.protein,
+    carbs: input.carbs,
+    fat: input.fat,
+    serving: input.serving,
+    updated_at: now,
+  };
 
-    if (error || !data) {
-      throw mapTrackerError('Could not save food log.', error ?? new Error('Missing row'));
-    }
+  const localRecord: FoodLog = {
+    ...payload,
+    created_at: now,
+    deleted_at: null,
+  };
 
-    return data as FoodLog;
-  } catch (error) {
-    throw mapTrackerError('Could not save food log.', error);
-  }
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'food_logs',
+      kind: 'upsert',
+      recordId: input.id,
+      userId: input.user_id,
+      updatedAt: now,
+      payload,
+    },
+    offlineFallbackResult: localRecord,
+    errorMessage: 'Could not save food log.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase
+        .from('food_logs')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+
+      if (error || !data) {
+        throw mapTrackerError('Could not save food log.', error ?? new Error('Missing row'));
+      }
+      return data as FoodLog;
+    },
+  });
 }
 
 export async function updateFoodLog(
@@ -170,15 +188,20 @@ export async function updateFoodLog(
     serving: string;
   },
 ): Promise<FoodLog> {
+  const now = new Date().toISOString();
   try {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase
-      .from('food_logs')
-      .update(patch)
-      .eq('id', id)
-      .eq('user_id', userId)
-      .select('*')
-      .single();
+    const { data, error } = await retryWithBackoff(
+      async () =>
+        await supabase
+          .from('food_logs')
+          .update({ ...patch, updated_at: now })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .select('*')
+          .single(),
+      { maxAttempts: 2, baseDelayMs: 250 },
+    );
 
     if (error || !data) {
       throw mapTrackerError('Could not update food log.', error ?? new Error('Missing row'));
@@ -191,20 +214,31 @@ export async function updateFoodLog(
 }
 
 export async function softDeleteFoodLog(id: string, userId: string): Promise<void> {
-  try {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase
-      .from('food_logs')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('user_id', userId);
-
-    if (error) {
-      throw mapTrackerError('Could not delete food log.', error);
-    }
-  } catch (error) {
-    throw mapTrackerError('Could not delete food log.', error);
-  }
+  const now = new Date().toISOString();
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'food_logs',
+      kind: 'soft_delete',
+      recordId: id,
+      userId,
+      updatedAt: now,
+      deletedAt: now,
+      payload: {},
+    },
+    offlineFallbackResult: undefined,
+    errorMessage: 'Could not delete food log.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase
+        .from('food_logs')
+        .update({ deleted_at: now, updated_at: now })
+        .eq('id', id)
+        .eq('user_id', userId);
+      if (error) {
+        throw mapTrackerError('Could not delete food log.', error);
+      }
+    },
+  });
 }
 
 export async function createWaterLog(input: {
@@ -213,39 +247,66 @@ export async function createWaterLog(input: {
   logged_at: string;
   amount_ml: number;
 }): Promise<WaterLog> {
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase
-      .from('water_logs')
-      .upsert(input, { onConflict: 'id' })
-      .select('*')
-      .single();
+  const now = new Date().toISOString();
+  const payload = { ...input, updated_at: now };
+  const localRecord: WaterLog = {
+    ...payload,
+    created_at: now,
+    deleted_at: null,
+  };
 
-    if (error || !data) {
-      throw mapTrackerError('Could not log water.', error ?? new Error('Missing row'));
-    }
-
-    return data as WaterLog;
-  } catch (error) {
-    throw mapTrackerError('Could not log water.', error);
-  }
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'water_logs',
+      kind: 'upsert',
+      recordId: input.id,
+      userId: input.user_id,
+      updatedAt: now,
+      payload,
+    },
+    offlineFallbackResult: localRecord,
+    errorMessage: 'Could not log water.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase
+        .from('water_logs')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (error || !data) {
+        throw mapTrackerError('Could not log water.', error ?? new Error('Missing row'));
+      }
+      return data as WaterLog;
+    },
+  });
 }
 
 export async function softDeleteWaterLog(id: string, userId: string): Promise<void> {
-  try {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase
-      .from('water_logs')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('user_id', userId);
-
-    if (error) {
-      throw mapTrackerError('Could not remove water entry.', error);
-    }
-  } catch (error) {
-    throw mapTrackerError('Could not remove water entry.', error);
-  }
+  const now = new Date().toISOString();
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'water_logs',
+      kind: 'soft_delete',
+      recordId: id,
+      userId,
+      updatedAt: now,
+      deletedAt: now,
+      payload: {},
+    },
+    offlineFallbackResult: undefined,
+    errorMessage: 'Could not remove water entry.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase
+        .from('water_logs')
+        .update({ deleted_at: now, updated_at: now })
+        .eq('id', id)
+        .eq('user_id', userId);
+      if (error) {
+        throw mapTrackerError('Could not remove water entry.', error);
+      }
+    },
+  });
 }
 
 export async function updateWeightAndRecomputeGoal(input: {
@@ -255,58 +316,80 @@ export async function updateWeightAndRecomputeGoal(input: {
   weightKg: number;
   loggedAt: string;
 }): Promise<{ weightLog: WeightLog; updatedProfile: Profile }> {
-  try {
-    const supabase = getSupabaseClient();
-    const recomputed = calculateDailyCalorieGoal({
-      gender: input.profile.gender,
-      weightKg: input.weightKg,
-      goalWeightKg: input.profile.goal_weight_kg,
-      heightCm: input.profile.height_cm,
-      birthYear: input.profile.birth_year,
-      targetDate: input.profile.target_date,
-      activityLevel: input.profile.activity_level,
-    });
+  const now = new Date().toISOString();
+  const recomputed = calculateDailyCalorieGoal({
+    gender: input.profile.gender,
+    weightKg: input.weightKg,
+    goalWeightKg: input.profile.goal_weight_kg,
+    heightCm: input.profile.height_cm,
+    birthYear: input.profile.birth_year,
+    targetDate: input.profile.target_date,
+    activityLevel: input.profile.activity_level,
+  });
 
-    const [weightRes, profileRes] = await Promise.all([
-      supabase
-        .from('weight_logs')
-        .upsert(
-          {
-            id: input.id,
-            user_id: input.userId,
-            weight_kg: Number(input.weightKg.toFixed(2)),
-            logged_at: input.loggedAt,
-          },
-          { onConflict: 'id' },
-        )
-        .select('*')
-        .single(),
-      supabase
-        .from('profiles')
-        .update({ daily_kcal_goal: recomputed.dailyKcalGoal })
-        .eq('id', input.userId)
-        .select('*')
-        .single(),
-    ]);
+  const weightPayload = {
+    id: input.id,
+    user_id: input.userId,
+    weight_kg: Number(input.weightKg.toFixed(2)),
+    logged_at: input.loggedAt,
+    updated_at: now,
+  };
+  const localWeightLog: WeightLog = {
+    ...weightPayload,
+    created_at: now,
+    deleted_at: null,
+  };
+  const localProfile: Profile = {
+    ...input.profile,
+    daily_kcal_goal: recomputed.dailyKcalGoal,
+    updated_at: now,
+  };
 
-    if (weightRes.error || !weightRes.data) {
-      throw mapTrackerError(
-        'Could not save weight entry.',
-        weightRes.error ?? new Error('Missing weight row'),
-      );
-    }
-    if (profileRes.error || !profileRes.data) {
-      throw mapTrackerError(
-        'Weight saved, but could not update calorie goal.',
-        profileRes.error ?? new Error('Missing profile row'),
-      );
-    }
+  return executeWithOfflineFallback({
+    queueItem: {
+      table: 'weight_logs',
+      kind: 'upsert',
+      recordId: input.id,
+      userId: input.userId,
+      updatedAt: now,
+      payload: weightPayload,
+      profileDailyKcalGoal: recomputed.dailyKcalGoal,
+    },
+    offlineFallbackResult: { weightLog: localWeightLog, updatedProfile: localProfile },
+    errorMessage: 'Could not update weight.',
+    onlineOperation: async () => {
+      const supabase = getSupabaseClient();
+      const [weightRes, profileRes] = await Promise.all([
+        supabase
+          .from('weight_logs')
+          .upsert(weightPayload, { onConflict: 'id' })
+          .select('*')
+          .single(),
+        supabase
+          .from('profiles')
+          .update({ daily_kcal_goal: recomputed.dailyKcalGoal, updated_at: now })
+          .eq('id', input.userId)
+          .select('*')
+          .single(),
+      ]);
 
-    return {
-      weightLog: weightRes.data as WeightLog,
-      updatedProfile: profileRes.data as Profile,
-    };
-  } catch (error) {
-    throw mapTrackerError('Could not update weight.', error);
-  }
+      if (weightRes.error || !weightRes.data) {
+        throw mapTrackerError(
+          'Could not save weight entry.',
+          weightRes.error ?? new Error('Missing weight row'),
+        );
+      }
+      if (profileRes.error || !profileRes.data) {
+        throw mapTrackerError(
+          'Weight saved, but could not update calorie goal.',
+          profileRes.error ?? new Error('Missing profile row'),
+        );
+      }
+
+      return {
+        weightLog: weightRes.data as WeightLog,
+        updatedProfile: profileRes.data as Profile,
+      };
+    },
+  });
 }

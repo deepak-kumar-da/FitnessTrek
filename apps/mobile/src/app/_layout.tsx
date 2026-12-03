@@ -5,6 +5,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { setCurrentScreenName } from '@/lib/appLogQueue';
 import { initNotificationsHandler } from '@/lib/notifications';
 import { initMobileSentry } from '@/lib/sentry';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
@@ -24,6 +25,10 @@ function AuthGate() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [isLoading]);
+
+  useEffect(() => {
+    setCurrentScreenName(segments.join('/') || 'root');
+  }, [segments]);
 
   useEffect(() => {
     if (isLoading || profileError) {

@@ -97,3 +97,41 @@ jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(async () => true),
   shareAsync: jest.fn(async () => {}),
 }));
+
+const mockAsyncMemoryStore = new Map<string, string>();
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn(async (key: string) => mockAsyncMemoryStore.get(key) ?? null),
+    setItem: jest.fn(async (key: string, value: string) => {
+      mockAsyncMemoryStore.set(key, value);
+    }),
+    removeItem: jest.fn(async (key: string) => {
+      mockAsyncMemoryStore.delete(key);
+    }),
+    clear: jest.fn(async () => {
+      mockAsyncMemoryStore.clear();
+    }),
+  },
+}));
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: jest.fn(() => jest.fn()),
+    fetch: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
+  },
+}));
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    expoConfig: { version: '0.1.0', android: { versionCode: 1 } },
+    nativeBuildVersion: '1',
+  },
+}));
+
+jest.mock('expo-device', () => ({
+  modelName: 'TestDevice',
+  osVersion: '14',
+}));

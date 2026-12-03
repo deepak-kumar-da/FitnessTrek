@@ -1,21 +1,25 @@
 import { Link, Tabs } from 'expo-router';
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SyncStatusPill } from '@/components/SyncStatusPill';
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerRight: () => (
-          <Link href="/settings" asChild>
-            <Pressable
-              style={styles.settingsButton}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-            >
-              <Text style={styles.settingsText}>Settings</Text>
-            </Pressable>
-          </Link>
+          <View style={styles.headerActions}>
+            <SyncStatusPill />
+            <Link href="/settings" asChild>
+              <Pressable
+                style={styles.settingsButton}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+              >
+                <Text style={styles.settingsText}>Settings</Text>
+              </Pressable>
+            </Link>
+          </View>
         ),
         tabBarActiveTintColor: '#10B981',
       }}
@@ -29,6 +33,10 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   settingsButton: {
     marginRight: 14,
     paddingHorizontal: 10,

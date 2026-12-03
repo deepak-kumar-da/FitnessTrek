@@ -28,6 +28,7 @@ import {
   updateWeightAndRecomputeGoal,
   type DailyTrackerData,
 } from '@/lib/trackerService';
+import { getIsOnline } from '@/lib/networkStatus';
 
 export const trackerKeys = {
   all: ['tracker'] as const,
@@ -109,7 +110,9 @@ export function useAddFoodLogMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
@@ -158,7 +161,9 @@ export function useUpdateFoodLogMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
@@ -192,7 +197,9 @@ export function useDeleteFoodLogMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
@@ -239,7 +246,9 @@ export function useAddWaterMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
@@ -273,7 +282,9 @@ export function useDeleteWaterMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
@@ -350,7 +361,9 @@ export function useUpdateWeightMutation(
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
+      if (getIsOnline()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
