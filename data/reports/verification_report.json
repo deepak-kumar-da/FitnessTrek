@@ -1,0 +1,223 @@
+{
+  "generated_at": "2026-12-03T09:16:57.662308+00:00",
+  "mode": "live-load",
+  "foods": {
+    "total_deduplicated": 460387,
+    "usable_non_outlier_rows": 457311,
+    "outliers_flagged": 3076,
+    "duplicates_removed": 1411911,
+    "by_source": [
+      {
+        "source": "usda",
+        "raw_rows": 2010212,
+        "usable_rows": 1872298,
+        "skipped_rows": 137914,
+        "outliers_flagged": 17015,
+        "null_counts": {
+          "carbs_per_100g": 14737,
+          "fat_per_100g": 28219,
+          "kcal_per_100g": 137913,
+          "protein_per_100g": 8193,
+          "barcode": 5
+        }
+      },
+      {
+        "source": "ifct",
+        "raw_rows": 0,
+        "usable_rows": 0,
+        "skipped_rows": 0,
+        "outliers_flagged": 0,
+        "null_counts": {}
+      },
+      {
+        "source": "openfoodfacts",
+        "raw_rows": 4942441,
+        "usable_rows": 0,
+        "skipped_rows": 4942441,
+        "outliers_flagged": 0,
+        "null_counts": {}
+      }
+    ]
+  },
+  "recipes": {
+    "total_deduplicated": 229369,
+    "duplicates_removed": 2267,
+    "by_source": {
+      "source": "foodcom",
+      "raw_rows": 231637,
+      "usable_rows": 229369,
+      "skipped_rows": 1,
+      "outliers_flagged": 0,
+      "null_counts": {
+        "thumb_path": 231636
+      }
+    }
+  },
+  "db_upserted": {
+    "foods": 460387,
+    "recipes": 229369,
+    "recipe_ingredients": 2075897
+  },
+  "sample_search_local": {
+    "paneer": [
+      {
+        "name": "PALAK PANEER",
+        "source": "usda",
+        "kcal_per_100g": 163.0,
+        "protein_per_100g": 7.0
+      },
+      {
+        "name": "MEDIUM SPICE PANEER TIKKA MASALA CHEESE CREAMY SAUCE CUMIN BASMATI RICE, MEDIUM SPICE",
+        "source": "usda",
+        "kcal_per_100g": 153.0,
+        "protein_per_100g": 6.27
+      },
+      {
+        "name": "SHAHI PANEER",
+        "source": "usda",
+        "kcal_per_100g": 141.0,
+        "protein_per_100g": 5.33
+      },
+      {
+        "name": "TANDOOR CHEF, THE ORIGINAL NAN PIZZA, SPINACH & PANEER CHEESE",
+        "source": "usda",
+        "kcal_per_100g": 242.0,
+        "protein_per_100g": 12.5
+      },
+      {
+        "name": "CREAMED SPINACH & CHEESE WITH RICE &RAJMAH DAL MADE WITH ORGANIC SPINACH, RICE & BEANS INDIAN PALAK PANEER",
+        "source": "usda",
+        "kcal_per_100g": 106.0,
+        "protein_per_100g": 4.24
+      }
+    ],
+    "pasta": [
+      {
+        "name": "CAMPBELL'S PASTA SPAGHETTIOS W FRANKS",
+        "source": "usda",
+        "kcal_per_100g": 87.0,
+        "protein_per_100g": 3.57
+      },
+      {
+        "name": "TRI-COLOR PASTA 100% SEMOLINA PLAIN, SUNDRIED TOMATO & SPINACH",
+        "source": "usda",
+        "kcal_per_100g": 375.0,
+        "protein_per_100g": 12.5
+      },
+      {
+        "name": "ITALIAN GARDEN PASTA SAUCE, ITALIAN GARDEN",
+        "source": "usda",
+        "kcal_per_100g": 56.0,
+        "protein_per_100g": 1.6
+      },
+      {
+        "name": "MARINARA PASTA SAUCE, MARINARA",
+        "source": "usda",
+        "kcal_per_100g": 56.0,
+        "protein_per_100g": 1.6
+      },
+      {
+        "name": "GLUTEN FREE 100% ORGANIC BROWN RICE PASTA, LASAGNA",
+        "source": "usda",
+        "kcal_per_100g": 368.0,
+        "protein_per_100g": 8.77
+      }
+    ]
+  },
+  "sample_search_db": {
+    "paneer": [
+      {
+        "name": "MEDIUM SPICE PANEER TIKKA MASALA CHEESE CREAMY SAUCE CUMIN BASMATI RICE, MEDIUM SPICE",
+        "source": "usda",
+        "kcal_per_100g": 153.0,
+        "protein_per_100g": 6.27,
+        "carbs_per_100g": 16.08,
+        "fat_per_100g": 7.45,
+        "is_outlier": false
+      },
+      {
+        "name": "PALAK PANEER",
+        "source": "usda",
+        "kcal_per_100g": 163.0,
+        "protein_per_100g": 7.0,
+        "carbs_per_100g": 9.0,
+        "fat_per_100g": 11.0,
+        "is_outlier": false
+      },
+      {
+        "name": "SHAHI PANEER",
+        "source": "usda",
+        "kcal_per_100g": 141.0,
+        "protein_per_100g": 5.33,
+        "carbs_per_100g": 12.0,
+        "fat_per_100g": 8.0,
+        "is_outlier": false
+      },
+      {
+        "name": "TANDOOR CHEF, THE ORIGINAL NAN PIZZA, SPINACH & PANEER CHEESE",
+        "source": "usda",
+        "kcal_per_100g": 242.0,
+        "protein_per_100g": 12.5,
+        "carbs_per_100g": 31.67,
+        "fat_per_100g": 7.5,
+        "is_outlier": false
+      },
+      {
+        "name": "CREAMED SPINACH & CHEESE WITH RICE &RAJMAH DAL MADE WITH ORGANIC SPINACH, RICE & BEANS INDIAN PALAK PANEER",
+        "source": "usda",
+        "kcal_per_100g": 106.0,
+        "protein_per_100g": 4.24,
+        "carbs_per_100g": 13.43,
+        "fat_per_100g": 3.89,
+        "is_outlier": false
+      }
+    ],
+    "pasta": [
+      {
+        "name": "SHOPRITE, PUTTANESCA PASTA SAUCE",
+        "source": "usda",
+        "kcal_per_100g": 40.0,
+        "protein_per_100g": 1.6,
+        "carbs_per_100g": 7.2,
+        "fat_per_100g": 0.8,
+        "is_outlier": false
+      },
+      {
+        "name": "GOURMET PASTA SAUCE",
+        "source": "usda",
+        "kcal_per_100g": 48.0,
+        "protein_per_100g": 1.6,
+        "carbs_per_100g": 6.4,
+        "fat_per_100g": 1.6,
+        "is_outlier": false
+      },
+      {
+        "name": "PREMIUM QUALITY VODKA PASTA SAUCE",
+        "source": "usda",
+        "kcal_per_100g": 95.0,
+        "protein_per_100g": 1.53,
+        "carbs_per_100g": 9.11,
+        "fat_per_100g": 5.32,
+        "is_outlier": false
+      },
+      {
+        "name": "TOMATO BASIL PREMIUM QUALITY PASTA SAUCE",
+        "source": "usda",
+        "kcal_per_100g": 59.0,
+        "protein_per_100g": 1.29,
+        "carbs_per_100g": 7.42,
+        "fat_per_100g": 2.5,
+        "is_outlier": false
+      },
+      {
+        "name": "MARINARA SAUCE, PREMIUM QUALITY PASTA SAUCE",
+        "source": "usda",
+        "kcal_per_100g": 92.0,
+        "protein_per_100g": 1.67,
+        "carbs_per_100g": 5.83,
+        "fat_per_100g": 6.67,
+        "is_outlier": false
+      }
+    ]
+  }
+}

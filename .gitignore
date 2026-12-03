@@ -33,6 +33,7 @@ coverage/
 # Python / ML / Raw Datasets
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
 venv/
 data/raw/

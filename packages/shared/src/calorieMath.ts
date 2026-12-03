@@ -2,13 +2,36 @@ import { AppError } from './errors';
 import type {
   ActivityLevel,
   CalorieGoalResult,
+  DailyTrackerSummary,
+  FoodLog,
   Gender,
   MacroSplitRatio,
   MacroTargets,
+  MealType,
+  WaterLog,
+  WeekDayItem,
 } from './types';
 
 export const MIN_DAILY_KCAL_GOAL = 1200;
 export const KCAL_PER_KG_BODY_WEIGHT = 7700;
+export const WATER_GLASS_ML = 250;
+export const DEFAULT_DAILY_WATER_GOAL_ML = 2000;
+
+export const MEAL_TYPES: readonly MealType[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+
+export const MEAL_CALORIE_SHARES: Readonly<Record<MealType, number>> = {
+  breakfast: 0.25,
+  lunch: 0.3,
+  dinner: 0.3,
+  snacks: 0.15,
+};
+
+export const MEAL_LABELS: Readonly<Record<MealType, string>> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snacks: 'Snacks',
+};
 
 export const ACTIVITY_MULTIPLIERS: Readonly<Record<ActivityLevel, number>> = {
   sedentary: 1.2,
@@ -48,7 +71,24 @@ export interface DailyCalorieGoalInput extends BmrInput {
   macroSplit?: MacroSplitRatio;
 }
 
+export interface ScaleNutritionInput {
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  servingG: number;
+  quantity: number;
+}
+
+export interface ScaledNutrition {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
 const MS_PER_DAY = 86_400_000;
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 function parseIsoDateUtc(dateStr: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
@@ -76,6 +116,46 @@ function parseIsoDateUtc(dateStr: string): Date {
   }
 
   return parsed;
+}
+
+export function formatIsoDateLocal(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const base = parseIsoDateUtc(isoDate);
+  const shifted = new Date(base.getTime() + deltaDays * MS_PER_DAY);
+  return shifted.toISOString().slice(0, 10);
+}
+
+/**
+ * Returns the 7-day Monday..Sunday week strip containing selectedIsoDate.
+ */
+export function getWeekDates(
+  selectedIsoDate: string,
+  todayIsoDate: string = formatIsoDateLocal(),
+): WeekDayItem[] {
+  const anchor = parseIsoDateUtc(selectedIsoDate);
+  const dayOfWeek = anchor.getUTCDay(); // 0=Sun..6=Sat
+  const offsetFromMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const mondayMs = anchor.getTime() + offsetFromMonday * MS_PER_DAY;
+
+  const days: WeekDayItem[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(mondayMs + i * MS_PER_DAY);
+    const iso = d.toISOString().slice(0, 10);
+    days.push({
+      iso,
+      weekdayLabel: WEEKDAY_SHORT[d.getUTCDay()] ?? 'Day',
+      dayNumber: d.getUTCDate(),
+      isToday: iso === todayIsoDate,
+      isSelected: iso === selectedIsoDate,
+    });
+  }
+  return days;
 }
 
 /**
@@ -189,6 +269,99 @@ export function calculateDailyCalorieGoal(input: DailyCalorieGoalInput): Calorie
     belowBmrWarning: dailyKcalGoal < bmr,
     macros: calculateMacroSplit(dailyKcalGoal, input.macroSplit ?? DEFAULT_MACRO_SPLIT),
   };
+}
+
+export function calculateMealBudgets(dailyKcalGoal: number): Record<MealType, number> {
+  return {
+    breakfast: Math.round(dailyKcalGoal * MEAL_CALORIE_SHARES.breakfast),
+    lunch: Math.round(dailyKcalGoal * MEAL_CALORIE_SHARES.lunch),
+    dinner: Math.round(dailyKcalGoal * MEAL_CALORIE_SHARES.dinner),
+    snacks: Math.round(dailyKcalGoal * MEAL_CALORIE_SHARES.snacks),
+  };
+}
+
+export function scaleFoodNutrition(input: ScaleNutritionInput): ScaledNutrition {
+  if (input.servingG <= 0 || input.quantity <= 0) {
+    throw new AppError('Serving grams and quantity must be positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Serving size and quantity must be greater than zero.',
+    });
+  }
+  const factor = (input.servingG / 100) * input.quantity;
+  return {
+    kcal: Math.round(input.kcalPer100g * factor),
+    protein: Number((input.proteinPer100g * factor).toFixed(1)),
+    carbs: Number((input.carbsPer100g * factor).toFixed(1)),
+    fat: Number((input.fatPer100g * factor).toFixed(1)),
+  };
+}
+
+export function summarizeDailyTracker(input: {
+  dailyKcalGoal: number;
+  foodLogs: readonly FoodLog[];
+  burnedKcal: number;
+  waterLogs: readonly WaterLog[];
+}): DailyTrackerSummary {
+  const mealCalories: Record<MealType, number> = {
+    breakfast: 0,
+    lunch: 0,
+    dinner: 0,
+    snacks: 0,
+  };
+
+  let eatenKcal = 0;
+  let carbsG = 0;
+  let proteinG = 0;
+  let fatG = 0;
+
+  for (const log of input.foodLogs) {
+    if (log.deleted_at !== null) {
+      continue;
+    }
+    eatenKcal += log.kcal;
+    carbsG += log.carbs;
+    proteinG += log.protein;
+    fatG += log.fat;
+    mealCalories[log.meal_type] += log.kcal;
+  }
+
+  let waterMl = 0;
+  for (const water of input.waterLogs) {
+    if (water.deleted_at !== null) {
+      continue;
+    }
+    waterMl += water.amount_ml;
+  }
+
+  const roundedEaten = Math.round(eatenKcal);
+  const roundedBurned = Math.round(input.burnedKcal);
+
+  return {
+    goalKcal: input.dailyKcalGoal,
+    eatenKcal: roundedEaten,
+    burnedKcal: roundedBurned,
+    remainingKcal: Math.round(input.dailyKcalGoal - roundedEaten + roundedBurned),
+    carbsG: Number(carbsG.toFixed(1)),
+    proteinG: Number(proteinG.toFixed(1)),
+    fatG: Number(fatG.toFixed(1)),
+    macroTargets: calculateMacroSplit(input.dailyKcalGoal),
+    waterMl,
+    mealCalories: {
+      breakfast: Math.round(mealCalories.breakfast),
+      lunch: Math.round(mealCalories.lunch),
+      dinner: Math.round(mealCalories.dinner),
+      snacks: Math.round(mealCalories.snacks),
+    },
+    mealBudgets: calculateMealBudgets(input.dailyKcalGoal),
+  };
+}
+
+export function normalizeFoodSearchQuery(rawQuery: string): string {
+  return rawQuery
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function kgToLb(kg: number): number {

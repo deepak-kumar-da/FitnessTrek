@@ -4,16 +4,22 @@ import {
   calculateBmr,
   calculateDailyCalorieGoal,
   calculateMacroSplit,
+  calculateMealBudgets,
   calculateTdee,
   cmToIn,
+  getWeekDates,
   inToCm,
   kgToLb,
   lbToKg,
+  normalizeFoodSearchQuery,
+  scaleFoodNutrition,
+  shiftIsoDate,
+  summarizeDailyTracker,
 } from './calorieMath';
+import type { FoodLog, WaterLog } from './types';
 
 describe('calorieMath', () => {
   it('computes Mifflin-St Jeor BMR accurately for male, female, and other', () => {
-    // Male: 30 yrs, 80 kg, 180 cm -> 800 + 1125 - 150 + 5 = 1780
     expect(
       calculateBmr({
         gender: 'male',
@@ -24,7 +30,6 @@ describe('calorieMath', () => {
       }),
     ).toBeCloseTo(1780, 5);
 
-    // Female: 26 yrs, 60 kg, 165 cm -> 600 + 1031.25 - 130 - 161 = 1340.25
     expect(
       calculateBmr({
         gender: 'female',
@@ -35,7 +40,6 @@ describe('calorieMath', () => {
       }),
     ).toBeCloseTo(1340.25, 5);
 
-    // Other: midpoint (-78) -> 600 + 1031.25 - 130 - 78 = 1423.25
     expect(
       calculateBmr({
         gender: 'other',
@@ -60,12 +64,11 @@ describe('calorieMath', () => {
       goalWeightKg: 75,
       heightCm: 180,
       birthYear: 1996,
-      targetDate: '2027-03-13', // 100 days after 2026-12-03
+      targetDate: '2027-03-13',
       activityLevel: 'moderate',
       today: new Date('2026-12-03T00:00:00Z'),
     });
 
-    // BMR = 1780, TDEE = 2759, delta = -5 * 7700 / 100 = -385 -> 2374
     expect(result.bmr).toBe(1780);
     expect(result.tdee).toBe(2759);
     expect(result.daysRemaining).toBe(100);
@@ -81,7 +84,7 @@ describe('calorieMath', () => {
       goalWeightKg: 70,
       heightCm: 180,
       birthYear: 1996,
-      targetDate: '2026-12-13', // 10 days -> huge deficit
+      targetDate: '2026-12-13',
       activityLevel: 'sedentary',
       today: new Date('2026-12-03T00:00:00Z'),
     });
@@ -90,14 +93,13 @@ describe('calorieMath', () => {
     expect(extremeCut.clampedToMinimum).toBe(true);
     expect(extremeCut.belowBmrWarning).toBe(true);
 
-    // Moderate cut that is >= 1200 but still below BMR (e.g., BMR=1780, goal=1500)
     const belowBmrNotClamped = calculateDailyCalorieGoal({
       gender: 'male',
       weightKg: 80,
       goalWeightKg: 70,
       heightCm: 180,
       birthYear: 1996,
-      targetDate: '2027-02-01', // 60 days -> -77000/60 = -1283 -> 2759 - 1283 = 1476 (< 1780 BMR)
+      targetDate: '2027-02-01',
       activityLevel: 'moderate',
       today: new Date('2026-12-03T00:00:00Z'),
     });
@@ -109,10 +111,109 @@ describe('calorieMath', () => {
 
   it('splits daily calorie goal into carbs, protein, and fat grams', () => {
     const macros = calculateMacroSplit(2000);
-    expect(macros.carbsG).toBe(225); // 900 / 4
-    expect(macros.proteinG).toBe(125); // 500 / 4
-    expect(macros.fatG).toBe(67); // round(600 / 9)
+    expect(macros.carbsG).toBe(225);
+    expect(macros.proteinG).toBe(125);
+    expect(macros.fatG).toBe(67);
     expect(macros.carbsKcal + macros.proteinKcal + macros.fatKcal).toBeCloseTo(2003, -1);
+  });
+
+  it('computes 25/30/30/15 meal shares, food scaling, and daily tracker summary', () => {
+    expect(calculateMealBudgets(2000)).toEqual({
+      breakfast: 500,
+      lunch: 600,
+      dinner: 600,
+      snacks: 300,
+    });
+
+    expect(
+      scaleFoodNutrition({
+        kcalPer100g: 265,
+        proteinPer100g: 18.3,
+        carbsPer100g: 1.2,
+        fatPer100g: 20.8,
+        servingG: 150,
+        quantity: 2,
+      }),
+    ).toEqual({
+      kcal: 795,
+      protein: 54.9,
+      carbs: 3.6,
+      fat: 62.4,
+    });
+
+    const foodLogs: FoodLog[] = [
+      {
+        id: '1',
+        user_id: 'u1',
+        food_id: 'f1',
+        recipe_id: null,
+        logged_at: '2026-12-03',
+        meal_type: 'breakfast',
+        quantity: 1,
+        name: 'Oats',
+        kcal: 320,
+        protein: 11,
+        carbs: 54,
+        fat: 6,
+        serving: '80 g',
+        created_at: '2026-12-03T08:00:00Z',
+        updated_at: '2026-12-03T08:00:00Z',
+        deleted_at: null,
+      },
+      {
+        id: '2',
+        user_id: 'u1',
+        food_id: 'f2',
+        recipe_id: null,
+        logged_at: '2026-12-03',
+        meal_type: 'lunch',
+        quantity: 1,
+        name: 'Deleted item',
+        kcal: 999,
+        protein: 10,
+        carbs: 10,
+        fat: 10,
+        serving: '100 g',
+        created_at: '2026-12-03T12:00:00Z',
+        updated_at: '2026-12-03T12:00:00Z',
+        deleted_at: '2026-12-03T12:05:00Z',
+      },
+    ];
+    const waterLogs: WaterLog[] = [
+      {
+        id: 'w1',
+        user_id: 'u1',
+        logged_at: '2026-12-03',
+        amount_ml: 250,
+        created_at: '2026-12-03T09:00:00Z',
+        updated_at: '2026-12-03T09:00:00Z',
+        deleted_at: null,
+      },
+    ];
+
+    const summary = summarizeDailyTracker({
+      dailyKcalGoal: 2000,
+      foodLogs,
+      burnedKcal: 250,
+      waterLogs,
+    });
+
+    expect(summary.eatenKcal).toBe(320);
+    expect(summary.burnedKcal).toBe(250);
+    expect(summary.remainingKcal).toBe(1930);
+    expect(summary.waterMl).toBe(250);
+    expect(summary.mealCalories.breakfast).toBe(320);
+  });
+
+  it('generates Monday-Sunday week dates and normalizes food search queries', () => {
+    const week = getWeekDates('2026-12-03', '2026-12-03');
+    expect(week).toHaveLength(7);
+    expect(week[0]?.iso).toBe('2026-11-30');
+    expect(week[3]?.isSelected).toBe(true);
+    expect(week[3]?.isToday).toBe(true);
+    expect(week[6]?.iso).toBe('2026-12-06');
+    expect(shiftIsoDate('2026-12-03', -7)).toBe('2026-11-26');
+    expect(normalizeFoodSearchQuery('  Paneer, Butter! ')).toBe('paneer butter');
   });
 
   it('throws validation errors for invalid inputs', () => {

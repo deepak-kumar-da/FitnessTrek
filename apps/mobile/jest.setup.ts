@@ -22,3 +22,27 @@ jest.mock('expo-web-browser', () => ({
 jest.mock('expo-auth-session', () => ({
   makeRedirectUri: jest.fn(() => 'fitnesstrek://auth/callback'),
 }));
+
+let mockUuidCounter = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: jest.fn(() => {
+    mockUuidCounter += 1;
+    return `00000000-0000-4000-8000-${String(mockUuidCounter).padStart(12, '0')}`;
+  }),
+}));
+
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    GestureHandlerRootView: View,
+    Swipeable: ({ children }: { children: React.ReactNode }) => children,
+  };
+});
+
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const React = require('react');
+  return function MockSwipeable({ children }: { children: React.ReactNode }) {
+    return React.createElement(React.Fragment, null, children);
+  };
+});

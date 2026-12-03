@@ -1,49 +1,28 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 1 — Database, Auth, and Onboarding (Completed)
+**Current Phase:** Phase 3 — Tracker Screen (Completed)
 
 ## What Exists
 
-- **Supabase Schema & Security (`supabase/`):**
-  - `supabase/config.toml`: Local Supabase CLI configuration (`fitnesstrek://auth/callback` redirect URL).
-  - `supabase/migrations/202612030001_initial_schema.sql`: Creates all 11 tables (`profiles`, `foods`, `recipes`, `recipe_ingredients`, `food_logs` with nutrition snapshots, `water_logs`, `weight_logs`, `workout_catalog`, `workout_logs`, `favorites`, `app_logs`) with soft-delete `deleted_at` columns and `set_updated_at()` triggers.
-  - `supabase/migrations/202612030002_rls_policies.sql`: Enables Row Level Security on every table. User-owned tables allow `SELECT`/`INSERT`/`UPDATE`/`DELETE` only where `auth.uid() = user_id` (`auth.uid() = id` on `profiles`); catalog tables (`foods`, `recipes`, `recipe_ingredients`, `workout_catalog`) are read-only for authenticated users.
-  - `scripts/test-rls.mjs`: Two-user RLS verification script confirming User A cannot read, insert, or modify User B's rows or write to catalog tables.
+- **Supabase Schema, RLS & Indexes (`supabase/`):**
+  - `supabase/migrations/202612030001_initial_schema.sql`: Core 11 tables with soft deletes and `updated_at` triggers.
+  - `supabase/migrations/202612030002_rls_policies.sql`: Strict per-user RLS on user-owned tables and read-only catalog policies.
+  - `supabase/migrations/202612030003_recipe_ingredients_unique.sql`: `(recipe_id, sort_order)` unique constraint + basic catalog indexes.
+  - `supabase/migrations/202612030004_tracker_indexes.sql`: Enables `pg_trgm`, adds GIN trigram indexes on `foods(normalized_name)` and `foods(name)`, and partial date-range indexes on `food_logs`, `water_logs`, `weight_logs`, and `workout_logs` (`where deleted_at is null`).
+  - `scripts/test-rls.mjs`: Two-user RLS verification script.
 - **Shared Package (`packages/shared`):**
-  - `src/types.ts`, `src/validators.ts`, `src/calorieMath.ts`: Strict TypeScript domain types, email/password/profile validators, Mifflin-St Jeor BMR, TDEE, daily calorie goal from goal weight & target date (clamped at `>= 1200 kcal/day` with `belowBmrWarning`), carb/protein/fat split (`45/25/30%`), and metric/imperial unit conversions.
-  - Vitest unit tests in `src/logger.test.ts`, `src/calorieMath.test.ts`, and `src/validators.test.ts` (11 tests).
+  - `src/types.ts`, `src/calorieMath.ts`, `src/validators.ts`, `src/logger.ts`, `src/errors.ts`: Mifflin-St Jeor BMR, TDEE, daily calorie goal (`>= 1200 kcal/day`, below-BMR warning), macro split, meal calorie shares (`25/30/30/15%`), food scaling, daily tracker summary, week-strip helpers, and unit conversions, with Vitest unit tests.
 - **Mobile (`apps/mobile` — Expo SDK 58 / Expo Router):**
-  - `src/lib/supabase.ts`: Supabase client using chunked `expo-secure-store` session persistence on native and `localStorage` on web.
-  - `src/lib/profileService.ts` & `src/providers/AuthProvider.tsx`: Email sign-in/sign-up, Google OAuth (`expo-auth-session` + `expo-web-browser`), profile fetch/upsert, initial `weight_logs` recording, and sign-out with `AppError` + `logger.error()`.
-  - Screens: `(auth)/sign-in.tsx`, `(onboarding)/index.tsx` (3-step wizard with live `ProfileBudgetPreview`), `(tabs)/_layout.tsx` (`Tracker`, `Workout`, `Recipes`, `Progress`), and `settings.tsx` (edit profile, metric/imperial unit conversion, sign out, Sentry test trigger).
-  - Jest tests in `__tests__/ErrorBoundary.test.tsx` and `__tests__/OnboardingAndSettings.test.tsx` (5 tests).
+  - Auth & Onboarding: Supabase client (`expo-secure-store`), `AuthProvider`, Email & Google OAuth sign-in, 3-step onboarding wizard, Settings screen.
+  - Tracker (`src/app/(tabs)/tracker.tsx`, `src/app/food-search.tsx`, `src/components/tracker/*`, `src/hooks/useTracker.ts`, `src/lib/trackerService.ts`):
+    - Week date strip (`WeekDateStrip`), remaining-calories SVG ring + macro bars (`CalorieBudgetCard`), Breakfast/Lunch/Dinner/Snacks sections (`MealSectionCard`) with 25/30/30/15% targets, swipe-to-delete + tap-to-edit (`EditFoodLogModal`).
+    - Debounced food search (`food-search.tsx`) with serving/quantity picker and live nutrition preview.
+    - Water card (`WaterCard` in `ml` or `fl oz` by profile units) and Weight card (`WeightCard` with `Update Weight` saving `weight_logs` and recomputing `profiles.daily_kcal_goal`).
+    - TanStack Query optimistic updates with rollback on failure, loading skeletons, empty states, and Retry error cards.
+- **Food & Recipe Python ETL (`data/`):**
+  - Normalizers, idempotent Supabase PostgREST loader, verification report generator, and `pytest` suite.
 - **Web (`apps/web` — Next.js 16.5 App Router):**
-  - Phase 0 foundational pages (`page.tsx`, `not-found.tsx`, `error.tsx`, `global-error.tsx`), `@sentry/nextjs` wiring, and 3 Vitest tests.
-
-## Prerequisites
-
-- Node.js >= 22 (tested locally on Node `v26.13.1`) and `pnpm` (`12.25.1`)
-- A Supabase project (cloud or local Supabase CLI + Docker) with Email and Google Auth providers configured.
-
-## Setup
-
-1. Install dependencies from the repository root:
-
-   ```bash
-   pnpm install
-   ```
-
-2. Configure environment variables in `apps/mobile/.env` and `apps/web/.env.local` using each app's `.env.example`:
-
-   - `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-   - `EXPO_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`
-
-3. Apply migrations to your Supabase database (`supabase db push` or `supabase migration up` / SQL Editor in order `0001` then `0002`).
-
-## Running the Apps
-
-- **Mobile (Expo):** `pnpm dev:mobile`
-- **Web (Next.js):** `pnpm dev:web`
+  - Phase 0 foundational pages (`page.tsx`, `not-found.tsx`, `error.tsx`, `global-error.tsx`), `@sentry/nextjs` wiring, and Vitest tests.
 
 ## Verification Commands
 
@@ -52,10 +31,6 @@ pnpm typecheck
 pnpm lint
 pnpm format:check
 pnpm test
-```
-
-To run the two-user RLS check against a live Supabase project (with migrations applied):
-
-```bash
-SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/test-rls.mjs
+# Python ETL tests:
+data/.venv/Scripts/pytest.exe data/tests -v
 ```

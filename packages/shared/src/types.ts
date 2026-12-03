@@ -35,6 +35,93 @@ export interface ProfileUpsertInput {
   daily_kcal_goal: number;
 }
 
+export interface FoodItem {
+  id: string;
+  name: string;
+  normalized_name: string;
+  source: string;
+  source_id: string;
+  barcode: string | null;
+  kcal_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fat_per_100g: number;
+  default_serving_g: number;
+  serving_label: string;
+  is_outlier: boolean;
+}
+
+export interface FoodLog {
+  id: string;
+  user_id: string;
+  food_id: string | null;
+  recipe_id: string | null;
+  logged_at: string; // YYYY-MM-DD
+  meal_type: MealType;
+  quantity: number;
+  name: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  serving: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface FoodLogCreateInput {
+  id: string;
+  user_id: string;
+  food_id: string | null;
+  recipe_id?: string | null;
+  logged_at: string;
+  meal_type: MealType;
+  quantity: number;
+  name: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  serving: string;
+}
+
+export interface WaterLog {
+  id: string;
+  user_id: string;
+  logged_at: string;
+  amount_ml: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface WeightLog {
+  id: string;
+  user_id: string;
+  logged_at: string;
+  weight_kg: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface WorkoutLog {
+  id: string;
+  user_id: string;
+  workout_catalog_id: string | null;
+  name: string;
+  category: string;
+  met: number;
+  duration_minutes: number;
+  burned_kcal: number;
+  steps: number | null;
+  logged_at: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
 export interface MacroSplitRatio {
   carbsPct: number;
   proteinPct: number;
@@ -59,4 +146,26 @@ export interface CalorieGoalResult {
   clampedToMinimum: boolean;
   belowBmrWarning: boolean;
   macros: MacroTargets;
+}
+
+export interface DailyTrackerSummary {
+  goalKcal: number;
+  eatenKcal: number;
+  burnedKcal: number;
+  remainingKcal: number;
+  carbsG: number;
+  proteinG: number;
+  fatG: number;
+  macroTargets: MacroTargets;
+  waterMl: number;
+  mealCalories: Record<MealType, number>;
+  mealBudgets: Record<MealType, number>;
+}
+
+export interface WeekDayItem {
+  iso: string;
+  weekdayLabel: string;
+  dayNumber: number;
+  isToday: boolean;
+  isSelected: boolean;
 }

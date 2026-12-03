@@ -1,0 +1,12 @@
+# Never commit raw datasets or local secrets
+raw/
+*.csv
+*.tsv
+*.jsonl
+*.parquet
+*.zip
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

@@ -37,3 +37,21 @@ jobs:
 
       - name: Run tests
         run: pnpm test
+
+  python-etl:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ETL dependencies
+        run: pip install -r data/requirements.txt
+
+      - name: Run ETL pytest suite
+        run: pytest data/tests

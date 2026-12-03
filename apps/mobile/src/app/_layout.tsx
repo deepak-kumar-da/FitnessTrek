@@ -3,9 +3,11 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments }
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initMobileSentry } from '@/lib/sentry';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { QueryProvider } from '@/providers/QueryProvider';
 
 initMobileSentry();
 SplashScreen.preventAutoHideAsync();
@@ -87,6 +89,7 @@ function AuthGate() {
       <Stack.Screen name="(onboarding)/index" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="food-search" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }
@@ -94,19 +97,26 @@ function AuthGate() {
 function RootLayout() {
   const colorScheme = useColorScheme();
   return (
-    <ErrorBoundary>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <AuthProvider>
-          <AuthGate />
-        </AuthProvider>
-      </ThemeProvider>
-    </ErrorBoundary>
+    <GestureHandlerRootView style={styles.root}>
+      <ErrorBoundary>
+        <QueryProvider>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <AuthProvider>
+              <AuthGate />
+            </AuthProvider>
+          </ThemeProvider>
+        </QueryProvider>
+      </ErrorBoundary>
+    </GestureHandlerRootView>
   );
 }
 
 export default Sentry.wrap(RootLayout);
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
