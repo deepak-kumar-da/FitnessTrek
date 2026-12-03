@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MIN_DAILY_KCAL_GOAL,
+  buildFallbackCoachResponse,
   buildRecipeImageUrl,
   buildUserDataExportCsv,
   calculateBmi,
@@ -17,7 +18,10 @@ import {
   inToCm,
   kgToLb,
   lbToKg,
+  normalizeCoachResponse,
   normalizeFoodSearchQuery,
+  predictGoalWeightDate,
+  recommendRecipesForRemaining,
   scaleFoodNutrition,
   scaleIngredientQuantity,
   scaleRecipeIngredients,
@@ -459,5 +463,170 @@ describe('calorieMath', () => {
     expect(csv).toContain('record_type,id,date,name_or_meal');
     expect(csv).toContain('profile,u1,2027-03-01');
     expect(csv).toContain('"lunch: Paneer, ""Grilled"""');
+  });
+
+  it('sanitizes coach JSON, rejects <1200 kcal advice, and builds deterministic fallbacks', () => {
+    const safe = normalizeCoachResponse(
+      {
+        source: 'llm',
+        cached: false,
+        tips: [
+          { title: 'Crash diet', action: 'Eat 800 kcal daily.', metricRef: 'avg_eaten_kcal' },
+          {
+            title: 'Add Greek yogurt',
+            action: 'Add 150g Greek yogurt to lunch.',
+            metricRef: 'avg_protein_g',
+          },
+        ],
+      },
+      {
+        dailyKcalGoal: 2000,
+        avgEatenKcal: 2300,
+        avgProteinG: 60,
+        workoutCount: 2,
+        avgBurnedKcal: 120,
+      },
+    );
+
+    expect(safe.tips).toHaveLength(3);
+    expect(safe.tips.some((t) => t.action.includes('800 kcal'))).toBe(false);
+    expect(safe.disclaimer).toContain('not medical');
+
+    const fallback = buildFallbackCoachResponse({
+      dailyKcalGoal: 1900,
+      avgEatenKcal: 1850,
+      avgProteinG: 110,
+      workoutCount: 5,
+      avgBurnedKcal: 260,
+    });
+    expect(fallback.tips).toHaveLength(3);
+    expect(fallback.source).toBe('fallback');
+  });
+
+  it('predicts goal weight date via linear regression and falls back cleanly on sparse logs', () => {
+    const prediction = predictGoalWeightDate({
+      currentWeightKg: 78,
+      goalWeightKg: 74,
+      dailyKcalGoal: 2000,
+      referenceDateIso: '2026-12-03',
+      series: [
+        {
+          bucketDate: '2026-11-19',
+          label: '11/19',
+          avgWeightKg: 80.0,
+          eatenKcal: 1900,
+          carbsKcal: 800,
+          proteinKcal: 500,
+          fatKcal: 600,
+          burnedKcal: 250,
+          steps: 5000,
+          waterMl: 2000,
+        },
+        {
+          bucketDate: '2026-11-26',
+          label: '11/26',
+          avgWeightKg: 79.0,
+          eatenKcal: 1850,
+          carbsKcal: 780,
+          proteinKcal: 500,
+          fatKcal: 570,
+          burnedKcal: 250,
+          steps: 5000,
+          waterMl: 2000,
+        },
+        {
+          bucketDate: '2026-12-03',
+          label: '12/03',
+          avgWeightKg: 78.0,
+          eatenKcal: 1850,
+          carbsKcal: 780,
+          proteinKcal: 500,
+          fatKcal: 570,
+          burnedKcal: 250,
+          steps: 5000,
+          waterMl: 2000,
+        },
+      ],
+    });
+
+    expect(prediction.modelUsed).toBe('linear_regression');
+    expect(prediction.weeklyChangeKg).toBeCloseTo(-1, 1);
+    expect(prediction.estimatedDaysRemaining).toBe(28);
+    expect(prediction.estimatedDateIso).toBe('2026-12-31');
+
+    const sparse = predictGoalWeightDate({
+      currentWeightKg: 78,
+      goalWeightKg: 74,
+      dailyKcalGoal: 2000,
+      referenceDateIso: '2026-12-03',
+      series: [],
+    });
+    expect(sparse.modelUsed).toBe('insufficient_data');
+    expect(sparse.estimatedDateIso).toBeNull();
+  });
+
+  it('recommends recipes matching remaining calories, macros, and diet tags', () => {
+    const recs = recommendRecipesForRemaining({
+      remainingKcal: 500,
+      macroTargets: {
+        carbsG: 200,
+        proteinG: 140,
+        fatG: 60,
+        carbsKcal: 800,
+        proteinKcal: 560,
+        fatKcal: 540,
+      },
+      actualMacros: { carbsG: 160, proteinG: 80, fatG: 45 },
+      preferredDietTags: ['High Protein'],
+      recipes: [
+        {
+          id: 'r-butter',
+          name: 'Heavy Butter Croissant',
+          normalized_name: 'heavy butter croissant',
+          source: 'test',
+          source_id: '1',
+          minutes: 20,
+          servings: 1,
+          steps: [],
+          kcal_per_serving: 920,
+          protein_per_serving: 8,
+          carbs_per_serving: 85,
+          fat_per_serving: 58,
+          diet_tags: [],
+          allergens: [],
+          meal_types: ['Breakfast'],
+          thumb_path: null,
+          full_path: null,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+        },
+        {
+          id: 'r-bowl',
+          name: 'Grilled Paneer Protein Bowl',
+          normalized_name: 'grilled paneer protein bowl',
+          source: 'test',
+          source_id: '2',
+          minutes: 15,
+          servings: 1,
+          steps: [],
+          kcal_per_serving: 480,
+          protein_per_serving: 42,
+          carbs_per_serving: 40,
+          fat_per_serving: 14,
+          diet_tags: ['High Protein', 'Vegetarian'],
+          allergens: [],
+          meal_types: ['Dinner'],
+          thumb_path: null,
+          full_path: null,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+        },
+      ],
+      topK: 2,
+    });
+
+    expect(recs).toHaveLength(2);
+    expect(recs[0]?.recipe.id).toBe('r-bowl');
+    expect(recs[0]!.score).toBeGreaterThan(recs[1]!.score);
   });
 });

@@ -1,9 +1,17 @@
-import { AppError, formatIsoDateLocal, type ProgressGranularity } from '@fitnesstrek/shared';
+import {
+  AppError,
+  formatIsoDateLocal,
+  predictGoalWeightDate,
+  type CoachResponse,
+  type ProgressGranularity,
+} from '@fitnesstrek/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BmiCard } from '@/components/progress/BmiCard';
+import { CoachCard } from '@/components/progress/CoachCard';
 import { GoalEditorCard } from '@/components/progress/GoalEditorCard';
+import { GoalWeightForecastCard } from '@/components/progress/GoalWeightForecastCard';
 import {
   CalorieMacrosChart,
   MetricBarChart,
@@ -20,6 +28,7 @@ import {
   useProgressSeriesQuery,
 } from '@/hooks/useProgress';
 import { trackerKeys } from '@/hooks/useTracker';
+import { fetchAiCoachAdvice, summarizeSeriesForCoach } from '@/lib/coachService';
 import { upsertProfile } from '@/lib/profileService';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -41,6 +50,63 @@ export default function ProgressTabScreen() {
 
   const isLoading = seriesQuery.isPending || overviewQuery.isPending;
   const error = seriesQuery.error ?? overviewQuery.error;
+
+  const [coachData, setCoachData] = useState<CoachResponse | null>(null);
+  const [coachLoading, setCoachLoading] = useState(false);
+
+  const weightPrediction = useMemo(() => {
+    if (!profile) {
+      return null;
+    }
+    return predictGoalWeightDate({
+      currentWeightKg: overviewQuery.data?.latestWeightKg ?? profile.start_weight_kg,
+      goalWeightKg: profile.goal_weight_kg,
+      dailyKcalGoal: profile.daily_kcal_goal,
+      series: seriesQuery.data ?? [],
+      referenceDateIso: todayIso,
+    });
+  }, [overviewQuery.data?.latestWeightKg, profile, seriesQuery.data, todayIso]);
+
+  const loadCoach = useCallback(
+    async (forceRefresh = false) => {
+      if (!profile) return;
+      setCoachLoading(true);
+      try {
+        const summary = summarizeSeriesForCoach({
+          dailyKcalGoal: profile.daily_kcal_goal,
+          series: seriesQuery.data ?? [],
+        });
+        const response = await fetchAiCoachAdvice({
+          dateIso: todayIso,
+          forceRefresh,
+          summary,
+        });
+        setCoachData(response);
+      } finally {
+        setCoachLoading(false);
+      }
+    },
+    [profile, seriesQuery.data, todayIso],
+  );
+
+  useEffect(() => {
+    if (!profile || !seriesQuery.data || coachData) {
+      return;
+    }
+    let active = true;
+    const summary = summarizeSeriesForCoach({
+      dailyKcalGoal: profile.daily_kcal_goal,
+      series: seriesQuery.data,
+    });
+    void fetchAiCoachAdvice({ dateIso: todayIso, summary }).then((response) => {
+      if (active) {
+        setCoachData(response);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [coachData, profile, seriesQuery.data, todayIso]);
 
   const handleSaveGoal = async (nextGoal: {
     goal_weight_kg: number;
@@ -152,6 +218,14 @@ export default function ProgressTabScreen() {
                   currentWeightKg={overviewQuery.data.latestWeightKg}
                   isSaving={savingGoal}
                   onSaveGoal={handleSaveGoal}
+                />
+
+                {weightPrediction && <GoalWeightForecastCard prediction={weightPrediction} />}
+
+                <CoachCard
+                  coach={coachData}
+                  loading={coachLoading}
+                  onRefresh={() => void loadCoach(true)}
                 />
               </>
             )}

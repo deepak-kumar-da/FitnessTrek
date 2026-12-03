@@ -2,6 +2,16 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.11.0] - Phase 10: AI Coach & Data Science Features
+
+### Added
+
+- Added migration `202612030012_ai_coach_phase10.sql` (`coach_logs` table with daily per-user cache, rate limiting, token usage logging, RLS policies, and `delete_my_data()` cleanup; updated `delete-account/index.ts`).
+- Added Edge Function `supabase/functions/coach/index.ts` returning schema-validated 3-tip JSON over a 14-day nutrition/macro/weight/workout summary, enforcing per-user daily rate limit (5/day) + once-per-day caching, `>= 1200 kcal/day` safety filtering, visible non-medical disclaimer, token usage logging, and deterministic rule-based fallback.
+- Added `predictGoalWeightDate`, `recommendRecipesForRemaining`, `buildFallbackCoachResponse`, and `normalizeCoachResponse` in `@fitnesstrek/shared` with Vitest tests.
+- Added `/ml` training/evaluation notebooks and reports: `ml/weight_prediction.ipynb` + `ml/weight_prediction.py` + `ml/weight_prediction_report.md` (OLS MAE 0.134 kg/week, R^2 0.799 vs 0.386 zero baseline) and `ml/recipe_recommender.ipynb` + `ml/recipe_recommender.py` + `ml/recommender_report.md` (Precision@5 0.733, Macro Cosine@5 0.959 vs 0.467 random baseline), covered by `data/tests/test_phase10_ml.py`.
+- Integrated AI Coach card + Estimated Goal Weight Date card in Mobile Progress (`apps/mobile/src/app/(tabs)/progress.tsx`), content-based recipe recommendations shelf in Mobile Recipes (`apps/mobile/src/app/(tabs)/recipes.tsx`), and Coach / Goal Forecast / Recommended Recipes panels in Web Dashboard (`apps/web/src/app/dashboard/page.tsx`) with Jest & Vitest tests.
+
 ## [0.10.0] - Phase 9: Next.js Website
 
 ### Added

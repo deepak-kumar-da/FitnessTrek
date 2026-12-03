@@ -78,3 +78,10 @@ Targeted sync & LWW suites:
 1. **Phone <-> Website Sync:** Sign in with the same account on Expo mobile and `http://localhost:3000/login`. Log a food item on mobile -> refresh `/dashboard` or `/logs` -> verify the item appears immediately; log a food or water entry on `/logs` -> refresh Tracker on mobile -> verify it appears on mobile.
 2. **SEO Recipe Metadata:** View HTML source or inspect `<head>` on `/recipes/<id>` -> confirm dynamic `<title>`, `<meta name="description">`, `og:title`, `og:description`, and `application/ld+json` `Recipe` block.
 3. **Lighthouse Audit:** Build (`pnpm --filter @fitnesstrek/web build`), start (`pnpm --filter @fitnesstrek/web start`), and run Lighthouse against `/`, `/recipes`, and `/login` to verify Performance & Accessibility scores.
+
+### 8. Phase 10 AI Coach, Goal Forecast, & Recommender
+
+1. **AI Coach Edge Function:** Call `supabase.functions.invoke('coach', ...)` on Mobile Progress or Web Dashboard.
+   - **Expected:** Always returns schema-validated JSON with 3 actionable tips, visible non-medical disclaimer, zero `< 1200 kcal/day` recommendations, daily caching (`coach_logs`), per-user rate limiting, and deterministic fallback when offline or unconfigured.
+2. **Goal Weight Forecast & Recipe Recommender:**
+   - **Expected:** Mobile Progress and Web Dashboard display an estimated goal date (or `Need more weight logs` when sparse), and Recipes recommends budget-matching meals using local content-based macro + diet-tag similarity even offline.

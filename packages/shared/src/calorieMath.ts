@@ -3,6 +3,8 @@ import type {
   ActivityLevel,
   BmiCategory,
   CalorieGoalResult,
+  CoachResponse,
+  CoachTip,
   DailyTrackerSummary,
   DailyWorkoutSummary,
   FoodItem,
@@ -11,9 +13,13 @@ import type {
   MacroSplitRatio,
   MacroTargets,
   MealType,
+  ProgressSeriesPoint,
+  Recipe,
+  RecommendedRecipeItem,
   UserExportPayload,
   WaterLog,
   WeekDayItem,
+  WeightPredictionResult,
   WorkoutLog,
 } from './types';
 
@@ -901,4 +907,330 @@ export function buildManualFoodItem(input: ManualFoodItemInput): FoodItem {
     serving_label: input.servingLabel?.trim() || `${Math.round(servingG)} g`,
     is_outlier: input.kcalPer100g > 900,
   };
+}
+
+export const COACH_DISCLAIMER_TEXT =
+  'For general wellness information only — not medical or clinical nutrition advice.';
+
+function hasUnsafeLowCalorieText(text: string): boolean {
+  const matches = text.matchAll(/\b(\d{3,4})\s*(?:kcal|calories?|cal)\b/gi);
+  for (const m of matches) {
+    const val = Number(m[1]);
+    if (Number.isFinite(val) && val > 250 && val < MIN_DAILY_KCAL_GOAL) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface FallbackCoachInput {
+  dailyKcalGoal: number;
+  avgEatenKcal: number;
+  avgProteinG: number;
+  workoutCount: number;
+  avgBurnedKcal: number;
+  daysLogged?: number;
+}
+
+export function buildFallbackCoachResponse(input: FallbackCoachInput): CoachResponse {
+  const safeGoal = Math.max(MIN_DAILY_KCAL_GOAL, Math.round(input.dailyKcalGoal || 1800));
+  const targetProtein = Math.round((safeGoal * DEFAULT_MACRO_SPLIT.proteinPct) / 4);
+  const daysLogged = input.daysLogged ?? 0;
+  const tips: CoachTip[] = [];
+
+  if (daysLogged === 0 && input.avgEatenKcal === 0) {
+    tips.push({
+      title: 'Start with steady meal logs',
+      action: `Log breakfast, lunch, and water around your ${safeGoal} kcal goal over the next 3 days to sharpen trend estimates.`,
+      metricRef: 'logging_consistency',
+    });
+  } else if (input.avgEatenKcal > safeGoal + 200) {
+    tips.push({
+      title: 'Trim evening calorie surplus',
+      action: `Your recent daily average (${Math.round(input.avgEatenKcal)} kcal) sits above your ${safeGoal} kcal target. Swap one calorie-dense snack for fruit or yogurt.`,
+      metricRef: 'avg_eaten_kcal',
+    });
+  } else if (input.avgEatenKcal > 0 && input.avgEatenKcal < MIN_DAILY_KCAL_GOAL) {
+    tips.push({
+      title: 'Fuel enough daily energy',
+      action: `Recent logged intake (${Math.round(input.avgEatenKcal)} kcal) is below ${MIN_DAILY_KCAL_GOAL} kcal. Aim closer to ${safeGoal} kcal for sustainable energy.`,
+      metricRef: 'minimum_energy_safety',
+    });
+  } else {
+    tips.push({
+      title: 'Keep calorie pacing consistent',
+      action: `Recent daily intake averages ${Math.round(input.avgEatenKcal)} kcal against your ${safeGoal} kcal goal. Keep spacing balanced meals.`,
+      metricRef: 'avg_eaten_kcal',
+    });
+  }
+
+  if (input.avgProteinG < Math.max(55, Math.round(targetProtein * 0.75))) {
+    tips.push({
+      title: 'Boost per-meal protein',
+      action: `Average protein (${Math.round(input.avgProteinG)}g/day) trails your ~${targetProtein}g target. Add eggs, lentils, yogurt, or lean tofu to one meal.`,
+      metricRef: 'avg_protein_g',
+    });
+  } else {
+    tips.push({
+      title: 'Maintain strong protein intake',
+      action: `Protein averages ${Math.round(input.avgProteinG)}g/day. Keep pairing lean protein with fiber-rich vegetables.`,
+      metricRef: 'avg_protein_g',
+    });
+  }
+
+  if (input.workoutCount < 4) {
+    tips.push({
+      title: 'Add light movement sessions',
+      action: `You logged ${input.workoutCount} workouts (${Math.round(input.avgBurnedKcal)} kcal/day). Adding two 25-minute walks helps steady net balance.`,
+      metricRef: 'workout_frequency',
+    });
+  } else {
+    tips.push({
+      title: 'Balance workouts with hydration',
+      action: `Great cadence with ${input.workoutCount} workouts. Pair higher-burn sessions with an extra 500 ml of water.`,
+      metricRef: 'workout_frequency',
+    });
+  }
+
+  return {
+    tips: tips.slice(0, 3),
+    disclaimer: COACH_DISCLAIMER_TEXT,
+    source: 'fallback',
+    cached: false,
+    generatedAt: new Date().toISOString(),
+    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+  };
+}
+
+export function normalizeCoachResponse(
+  raw: unknown,
+  fallbackInput: FallbackCoachInput,
+): CoachResponse {
+  const fallback = buildFallbackCoachResponse(fallbackInput);
+  if (typeof raw !== 'object' || raw === null) {
+    return fallback;
+  }
+
+  const record = raw as Record<string, unknown>;
+  const rawTips = Array.isArray(record['tips']) ? record['tips'] : [];
+  const validTips: CoachTip[] = [];
+
+  for (const item of rawTips) {
+    if (typeof item !== 'object' || item === null) continue;
+    const rec = item as Record<string, unknown>;
+    const title = typeof rec['title'] === 'string' ? rec['title'].trim() : '';
+    const action = typeof rec['action'] === 'string' ? rec['action'].trim() : '';
+    const metricRef = typeof rec['metricRef'] === 'string' ? rec['metricRef'].trim() : 'general';
+    if (!title || !action) continue;
+    if (hasUnsafeLowCalorieText(title) || hasUnsafeLowCalorieText(action)) continue;
+    validTips.push({ title, action, metricRef });
+    if (validTips.length === 3) break;
+  }
+
+  for (const fbTip of fallback.tips) {
+    if (validTips.length >= 3) break;
+    if (!validTips.some((t) => t.title === fbTip.title)) {
+      validTips.push(fbTip);
+    }
+  }
+
+  const usageRec =
+    typeof record['usage'] === 'object' && record['usage'] !== null
+      ? (record['usage'] as Record<string, unknown>)
+      : {};
+
+  return {
+    tips: validTips.slice(0, 3),
+    disclaimer: COACH_DISCLAIMER_TEXT,
+    source: record['source'] === 'llm' && validTips.length === 3 ? 'llm' : 'fallback',
+    cached: Boolean(record['cached']),
+    rateLimited: Boolean(record['rateLimited']),
+    generatedAt:
+      typeof record['generatedAt'] === 'string' ? record['generatedAt'] : fallback.generatedAt,
+    usage: {
+      promptTokens: Number(usageRec['promptTokens'] ?? 0) || 0,
+      completionTokens: Number(usageRec['completionTokens'] ?? 0) || 0,
+      totalTokens: Number(usageRec['totalTokens'] ?? 0) || 0,
+    },
+  };
+}
+
+/**
+ * Fits an OLS trend over logged weight points and falls back to net-calorie energy
+ * balance (7700 kcal/kg) to estimate the date the user will reach goalWeightKg.
+ */
+export function predictGoalWeightDate(input: {
+  currentWeightKg: number;
+  goalWeightKg: number;
+  dailyKcalGoal: number;
+  series: readonly ProgressSeriesPoint[];
+  referenceDateIso?: string;
+}): WeightPredictionResult {
+  const refIso = input.referenceDateIso ?? formatIsoDateLocal();
+  const deltaToGoal = input.goalWeightKg - input.currentWeightKg;
+
+  if (Math.abs(deltaToGoal) < 0.2) {
+    return {
+      estimatedDateIso: refIso,
+      estimatedDaysRemaining: 0,
+      weeklyChangeKg: 0,
+      modelUsed: 'linear_regression',
+      statusMessage: 'You are already at your goal weight.',
+    };
+  }
+
+  const refTime = parseIsoDateUtc(refIso).getTime();
+  const points = input.series
+    .filter((pt): pt is ProgressSeriesPoint & { avgWeightKg: number } => pt.avgWeightKg !== null)
+    .map((pt) => ({
+      dayOffset: (parseIsoDateUtc(pt.bucketDate).getTime() - refTime) / MS_PER_DAY,
+      weightKg: pt.avgWeightKg,
+    }))
+    .sort((a, b) => a.dayOffset - b.dayOffset);
+
+  if (points.length >= 3) {
+    const daySpan = (points[points.length - 1]?.dayOffset ?? 0) - (points[0]?.dayOffset ?? 0);
+    if (daySpan >= 2) {
+      const meanX = points.reduce((s, p) => s + p.dayOffset, 0) / points.length;
+      const meanY = points.reduce((s, p) => s + p.weightKg, 0) / points.length;
+      let num = 0;
+      let den = 0;
+      for (const p of points) {
+        const dx = p.dayOffset - meanX;
+        num += dx * (p.weightKg - meanY);
+        den += dx * dx;
+      }
+
+      if (den > 0) {
+        const slopeKgPerDay = num / den;
+        // Require trend moving in the desired direction at a meaningful rate (>= 10 g/day).
+        if (slopeKgPerDay * deltaToGoal > 0 && Math.abs(slopeKgPerDay) >= 0.01) {
+          const rawDays = Math.ceil(deltaToGoal / slopeKgPerDay);
+          if (rawDays > 0 && rawDays <= 1095) {
+            return {
+              estimatedDateIso: shiftIsoDate(refIso, rawDays),
+              estimatedDaysRemaining: rawDays,
+              weeklyChangeKg: roundTwoDecimals(slopeKgPerDay * 7),
+              modelUsed: 'linear_regression',
+              statusMessage: `Projected from recent weight trend (${roundTwoDecimals(slopeKgPerDay * 7)} kg/week).`,
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback: estimate net daily energy balance relative to daily calorie goal + burned calories
+  const intakeDays = input.series.filter((pt) => pt.eatenKcal > 0);
+  if (intakeDays.length >= 2) {
+    const avgNetDeltaKcal =
+      intakeDays.reduce((s, pt) => s + (pt.eatenKcal - input.dailyKcalGoal - pt.burnedKcal), 0) /
+      intakeDays.length;
+    const expectedKgPerDay = avgNetDeltaKcal / KCAL_PER_KG_BODY_WEIGHT;
+    // Note: if eating below goal (negative net vs target maintenance), adjust gently if goal is weight loss
+    if (expectedKgPerDay * deltaToGoal > 0 && Math.abs(expectedKgPerDay) >= 0.01) {
+      const days = Math.ceil(deltaToGoal / expectedKgPerDay);
+      if (days > 0 && days <= 1095) {
+        return {
+          estimatedDateIso: shiftIsoDate(refIso, days),
+          estimatedDaysRemaining: days,
+          weeklyChangeKg: roundTwoDecimals(expectedKgPerDay * 7),
+          modelUsed: 'energy_balance_fallback',
+          statusMessage: `Estimated from recent calorie balance (${roundTwoDecimals(expectedKgPerDay * 7)} kg/week).`,
+        };
+      }
+    }
+  }
+
+  return {
+    estimatedDateIso: null,
+    estimatedDaysRemaining: null,
+    weeklyChangeKg: null,
+    modelUsed: 'insufficient_data',
+    statusMessage: 'Log at least 3 weight entries across several days to project your goal date.',
+  };
+}
+
+/**
+ * Content-based recipe recommender scoring macro ratio cosine similarity + diet tag
+ * Jaccard overlap + calorie budget fit for the user's remaining macros.
+ */
+export function recommendRecipesForRemaining(input: {
+  recipes: readonly Recipe[];
+  remainingKcal: number;
+  macroTargets: MacroTargets;
+  actualMacros: { carbsG: number; proteinG: number; fatG: number };
+  preferredDietTags?: readonly string[];
+  preferredMealTypes?: readonly string[];
+  topK?: number;
+}): RecommendedRecipeItem[] {
+  const topK = input.topK ?? 5;
+  const targetBudget = Math.max(150, input.remainingKcal);
+
+  const remCarbsKcal = Math.max(20, (input.macroTargets.carbsG - input.actualMacros.carbsG) * 4);
+  const remProteinKcal = Math.max(
+    20,
+    (input.macroTargets.proteinG - input.actualMacros.proteinG) * 4,
+  );
+  const remFatKcal = Math.max(18, (input.macroTargets.fatG - input.actualMacros.fatG) * 9);
+  const remNorm = Math.hypot(remCarbsKcal, remProteinKcal, remFatKcal);
+
+  const prefTags = new Set((input.preferredDietTags ?? []).map((t) => t.toLowerCase()));
+  const prefMeals = new Set((input.preferredMealTypes ?? []).map((m) => m.toLowerCase()));
+
+  const scored: RecommendedRecipeItem[] = input.recipes.map((recipe) => {
+    const rC = Math.max(0, recipe.carbs_per_serving * 4);
+    const rP = Math.max(0, recipe.protein_per_serving * 4);
+    const rF = Math.max(0, recipe.fat_per_serving * 9);
+    const rNorm = Math.hypot(rC, rP, rF);
+
+    const cosineSim =
+      remNorm > 0 && rNorm > 0
+        ? (remCarbsKcal * rC + remProteinKcal * rP + remFatKcal * rF) / (remNorm * rNorm)
+        : 0;
+
+    // Penalize recipes that overshoot remaining calorie budget heavily while rewarding good meal fit
+    const desiredKcal = Math.min(targetBudget, 650);
+    const kcalDiffRatio =
+      Math.abs(recipe.kcal_per_serving - desiredKcal) / Math.max(desiredKcal, 250);
+    const overshootPenalty = recipe.kcal_per_serving > targetBudget ? 0.72 : 1;
+    const calorieFit = Math.exp(-kcalDiffRatio) * overshootPenalty;
+
+    const macroFitScore = roundTwoDecimals((0.65 * cosineSim + 0.35 * calorieFit) * 100) / 100;
+
+    let dietTagScore = 0.5;
+    if (prefTags.size > 0) {
+      const rTags = new Set(recipe.diet_tags.map((t) => t.toLowerCase()));
+      let intersection = 0;
+      for (const t of prefTags) {
+        if (rTags.has(t)) intersection += 1;
+      }
+      const union = new Set([...prefTags, ...rTags]).size;
+      dietTagScore = union > 0 ? intersection / union : 0;
+    }
+
+    let mealBoost = 0;
+    if (prefMeals.size > 0 && recipe.meal_types.some((m) => prefMeals.has(m.toLowerCase()))) {
+      mealBoost = 0.08;
+    }
+
+    const combined =
+      prefTags.size > 0
+        ? 0.72 * macroFitScore + 0.28 * dietTagScore + mealBoost
+        : 0.9 * macroFitScore + 0.1 * dietTagScore + mealBoost;
+
+    const score = roundTwoDecimals(Math.min(1, combined));
+    const fitReason = `${Math.round(recipe.kcal_per_serving)} kcal · ${Math.round(recipe.protein_per_serving)}g protein fits ${Math.round(input.remainingKcal)} kcal left`;
+
+    return {
+      recipe,
+      score,
+      macroFitScore: roundTwoDecimals(macroFitScore),
+      dietTagScore: roundTwoDecimals(dietTagScore),
+      fitReason,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, topK);
 }

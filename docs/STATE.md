@@ -1,6 +1,6 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 9 — Website (Completed)
+**Current Phase:** Phase 10 — AI Coach & Data Science Features (Completed)
 
 ## What Exists
 
@@ -16,6 +16,8 @@
   - `supabase/migrations/202612030009_fix_progress_rpc_ambiguity.sql`: Recreates `get_progress_series(text, date)` and `get_progress_overview(date)` with `#variable_conflict use_column`, distinct CTE aliases, and qualified column references to eliminate Postgres `42702` column ambiguity.
   - `supabase/migrations/202612030010_camera_phase8.sql`: Adds `profiles.scan_training_consent`, `scan_logs` table with per-user RLS, `idx_foods_barcode`, private `scans` Storage bucket policies, and `scan_logs` cleanup in `delete_my_data()`.
   - `supabase/migrations/202612030011_public_recipes_rls.sql`: Allows anonymous read-only `SELECT` on `recipes` and `recipe_ingredients` for SEO recipe metadata without service keys.
+  - `supabase/migrations/202612030012_ai_coach_phase10.sql`: Adds `coach_logs` table (daily cache, per-user rate limit, token usage tracking, RLS) and updates `delete_my_data()`.
+  - `supabase/functions/coach/index.ts`: Verified-JWT AI Coach Edge Function summarizing 14-day nutrition/workouts/weight, returning schema-validated 3-tip JSON with non-medical disclaimer, `>= 1200 kcal/day` safety filter, daily cache/rate-limit, token logging, and offline fallback.
   - `supabase/functions/lookup-barcode/index.ts`: Barcode Edge Function querying `foods`, falling back to Open Food Facts v2, and caching valid items into `foods`.
   - `supabase/functions/recognize-food/index.ts`: Food recognition Edge Function calling `FOOD_RECOGNITION_ENDPOINT` (plus optional `FOOD_LABEL_OCR_ENDPOINT`) and matching top-3 dishes against `foods`.
   - `supabase/functions/delete-account/index.ts`: Verified-JWT Edge Function using service-role server-side to remove user Storage files, user database rows, and `auth.users` account.
@@ -48,6 +50,8 @@
     - Center Camera button in tab bar opening `scan.tsx` with `Food`, `Barcode`, and `Food label` modes, graceful permission-denied handling, Open Food Facts barcode lookup with local/DB caching + manual fallback, explicit dish/portion confirmation (never auto-logging), and consent-gated `scan_logs` capture.
 - **ML Pipeline (`ml/`):**
   - `ml/train_food_classifier.ipynb`, `ml/evaluate_model.py`, `ml/evaluation_report.md`, and `ml/requirements.txt` for Food-101 / consented `scan_logs` fine-tuning and Top-1 / Top-3 / confusion-matrix evaluation.
+  - `ml/weight_prediction.ipynb`, `ml/weight_prediction.py`, and `ml/weight_prediction_report.md` for OLS net-calorie weight-change regression with held-out evaluation and physiological fallback.
+  - `ml/recipe_recommender.ipynb`, `ml/recipe_recommender.py`, and `ml/recommender_report.md` for content-based macro-cosine + diet-tag recipe recommendations with Precision@5 evaluation.
 - **Food & Recipe ETL, Workout Seed & Image Uploader (`data/`):**
   - Normalizers, idempotent Supabase PostgREST loader, MET compendium workout seeder (`data/seed_workouts.py`), recipe image resizer/uploader (`200 px` thumb & `800 px` full to Supabase Storage in `data/upload_recipe_images.py`), verification report generator, and `pytest` suite.
 - **Web (`apps/web` — Next.js 16.5 App Router):**

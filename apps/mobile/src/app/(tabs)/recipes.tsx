@@ -1,4 +1,10 @@
-import { AppError, type Recipe, type RecipeFilterOptions } from '@fitnesstrek/shared';
+import {
+  AppError,
+  calculateMacroSplit,
+  recommendRecipesForRemaining,
+  type Recipe,
+  type RecipeFilterOptions,
+} from '@fitnesstrek/shared';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
@@ -33,7 +39,7 @@ const DEFAULT_FILTERS: RecipeFilterOptions = {
 
 export default function RecipesTabScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const userId = user?.id ?? '';
 
   const [searchText, setSearchText] = useState('');
@@ -64,6 +70,36 @@ export default function RecipesTabScreen() {
     () => recipesQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [recipesQuery.data],
   );
+
+  const recommendedRecipes = useMemo(() => {
+    const seen = new Set<string>();
+    const pool: Recipe[] = [];
+    for (const item of [
+      ...(sectionsQuery.data?.highProtein ?? []),
+      ...(sectionsQuery.data?.newThisWeek ?? []),
+      ...recipes,
+    ]) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        pool.push(item);
+      }
+    }
+    if (pool.length === 0) return [];
+    const dailyGoal = profile?.daily_kcal_goal ?? 2000;
+    const targets = calculateMacroSplit(dailyGoal);
+    return recommendRecipesForRemaining({
+      recipes: pool,
+      remainingKcal: Math.round(dailyGoal * 0.35),
+      macroTargets: targets,
+      actualMacros: {
+        carbsG: Math.round(targets.carbsG * 0.65),
+        proteinG: Math.round(targets.proteinG * 0.65),
+        fatG: Math.round(targets.fatG * 0.65),
+      },
+      preferredDietTags: filters.dietTag ? [filters.dietTag] : [],
+      topK: 5,
+    }).map((r) => r.recipe);
+  }, [filters.dietTag, profile?.daily_kcal_goal, recipes, sectionsQuery.data]);
 
   const isDefaultBrowse =
     debouncedQuery.trim().length === 0 &&
@@ -148,6 +184,7 @@ export default function RecipesTabScreen() {
 
       {isDefaultBrowse && sectionsQuery.data && (
         <View style={styles.shelvesWrapper}>
+          {renderShelf('Recommended For Your Budget', recommendedRecipes, 'high_protein')}
           {renderShelf('High Protein', sectionsQuery.data.highProtein, 'high_protein')}
           {renderShelf('New This Week', sectionsQuery.data.newThisWeek, 'new_this_week')}
         </View>

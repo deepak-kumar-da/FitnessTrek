@@ -220,6 +220,20 @@ describe('Phase 9 Web Pages & SEO Metadata', () => {
         waterMl: 500,
       },
     ]);
+    vi.spyOn(webService, 'fetchWebRecipes').mockResolvedValue([sampleRecipe]);
+    vi.spyOn(webService, 'fetchWebCoachAdvice').mockResolvedValue({
+      tips: [
+        { title: 'Coach Tip 1', action: 'Keep water steady.', metricRef: 'water' },
+        { title: 'Coach Tip 2', action: 'Hit protein target.', metricRef: 'protein' },
+        { title: 'Coach Tip 3', action: 'Take a 20m walk.', metricRef: 'workouts' },
+      ],
+      disclaimer:
+        'For general wellness information only — not medical or clinical nutrition advice.',
+      source: 'fallback',
+      cached: false,
+      generatedAt: '2026-12-03T12:00:00Z',
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    });
 
     render(<DashboardPage />);
 
@@ -230,6 +244,8 @@ describe('Phase 9 Web Pages & SEO Metadata', () => {
       ).toBeTruthy();
       expect(screen.getByRole('img', { name: 'Weight trend chart' })).toBeTruthy();
       expect(screen.getByText('4 days')).toBeTruthy();
+      expect(screen.getByText('AI Wellness Coach')).toBeTruthy();
+      expect(screen.getByText('Recommended Recipes For Today')).toBeTruthy();
     });
   });
 

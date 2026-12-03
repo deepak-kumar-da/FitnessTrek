@@ -382,3 +382,41 @@ export interface LabelOcrExtracted {
   serving_label?: string;
   rawText?: string;
 }
+
+export interface CoachTip {
+  title: string;
+  action: string;
+  metricRef: string;
+}
+
+export interface CoachUsageStats {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export interface CoachResponse {
+  tips: CoachTip[];
+  disclaimer: string;
+  source: 'llm' | 'fallback';
+  cached: boolean;
+  rateLimited?: boolean;
+  generatedAt: string;
+  usage: CoachUsageStats;
+}
+
+export interface WeightPredictionResult {
+  estimatedDateIso: string | null;
+  estimatedDaysRemaining: number | null;
+  weeklyChangeKg: number | null;
+  modelUsed: 'linear_regression' | 'energy_balance_fallback' | 'insufficient_data';
+  statusMessage: string;
+}
+
+export interface RecommendedRecipeItem {
+  recipe: Recipe;
+  score: number;
+  macroFitScore: number;
+  dietTagScore: number;
+  fitReason: string;
+}

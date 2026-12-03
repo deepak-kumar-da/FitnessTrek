@@ -4,15 +4,19 @@ import {
   MEAL_LABELS,
   MEAL_TYPES,
   formatIsoDateLocal,
+  predictGoalWeightDate,
+  recommendRecipesForRemaining,
   scaleFoodNutrition,
+  type CoachResponse,
   type FoodItem,
   type MealType,
   type ProgressGranularity,
   type ProgressOverview,
   type ProgressSeriesPoint,
+  type Recipe,
 } from '@fitnesstrek/shared';
 import Link from 'next/link';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthGuardNotice } from '@/components/AuthGuardNotice';
 import {
   WebCalorieBudgetRing,
@@ -23,9 +27,11 @@ import { useWebAuth } from '@/components/WebAuthProvider';
 import {
   createWebFoodLog,
   createWebWaterLog,
+  fetchWebCoachAdvice,
   fetchWebDailyLogs,
   fetchWebProgressOverview,
   fetchWebProgressSeries,
+  fetchWebRecipes,
   searchWebFoods,
   type WebDailyLogsData,
 } from '@/lib/webService';
@@ -43,6 +49,8 @@ export default function DashboardPage() {
   const [dailyData, setDailyData] = useState<WebDailyLogsData | null>(null);
   const [overview, setOverview] = useState<ProgressOverview | null>(null);
   const [series, setSeries] = useState<ProgressSeriesPoint[]>([]);
+  const [coach, setCoach] = useState<CoachResponse | null>(null);
+  const [recipesCatalog, setRecipesCatalog] = useState<Recipe[]>([]);
   const [granularity, setGranularity] = useState<ProgressGranularity>('daily');
   const [loadingDash, setLoadingDash] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -89,14 +97,23 @@ export default function DashboardPage() {
       fetchWebDailyLogs(user.id, targetIso, profile.daily_kcal_goal),
       fetchWebProgressOverview(profile, targetIso),
       fetchWebProgressSeries(granularity, targetIso),
+      fetchWebRecipes({}),
     ])
-      .then(([daily, ov, sr]) => {
+      .then(([daily, ov, sr, catalogRecipes]) => {
         if (!active) return;
         setTodayIso(targetIso);
         setDailyData(daily);
         setOverview(ov);
         setSeries(sr);
+        setRecipesCatalog(catalogRecipes);
         setErrorMsg(null);
+        void fetchWebCoachAdvice({
+          dateIso: targetIso,
+          dailyKcalGoal: profile.daily_kcal_goal,
+          series: sr,
+        }).then((advice) => {
+          if (active) setCoach(advice);
+        });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -111,6 +128,32 @@ export default function DashboardPage() {
   }, [granularity, profile, refreshTick, todayIso, user]);
 
   void refreshTick;
+
+  const weightForecast = useMemo(() => {
+    if (!profile) return null;
+    return predictGoalWeightDate({
+      currentWeightKg: overview?.latestWeightKg ?? profile.start_weight_kg,
+      goalWeightKg: profile.goal_weight_kg,
+      dailyKcalGoal: profile.daily_kcal_goal,
+      series,
+      referenceDateIso: todayIso || undefined,
+    });
+  }, [overview?.latestWeightKg, profile, series, todayIso]);
+
+  const recommendedRecipes = useMemo(() => {
+    if (!dailyData || recipesCatalog.length === 0) return [];
+    return recommendRecipesForRemaining({
+      recipes: recipesCatalog,
+      remainingKcal: Math.max(200, dailyData.summary.remainingKcal),
+      macroTargets: dailyData.summary.macroTargets,
+      actualMacros: {
+        carbsG: dailyData.summary.carbsG,
+        proteinG: dailyData.summary.proteinG,
+        fatG: dailyData.summary.fatG,
+      },
+      topK: 3,
+    });
+  }, [dailyData, recipesCatalog]);
 
   const handleSearchFoods = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
@@ -407,6 +450,83 @@ export default function DashboardPage() {
           </div>
         </div>
         <WebProgressCharts points={series} />
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-100">AI Wellness Coach</h2>
+              <p className="text-xs text-emerald-400">
+                {coach?.source === 'llm'
+                  ? coach.cached
+                    ? 'Cached daily insights'
+                    : 'Personalized LLM coach'
+                  : 'Safe offline/rule coach'}
+              </p>
+            </div>
+            {weightForecast && (
+              <div className="text-right">
+                <p className="text-[11px] text-slate-400">Estimated Goal Date</p>
+                <p className="text-sm font-extrabold text-sky-400">
+                  {weightForecast.estimatedDateIso ?? 'Need 3+ logs'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {coach && (
+            <ul className="space-y-2">
+              {coach.tips.map((tip, idx) => (
+                <li
+                  key={`${tip.title}-${idx}`}
+                  className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-sm"
+                >
+                  <p className="font-bold text-slate-100">
+                    {idx + 1}. {tip.title}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-300">{tip.action}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+            {coach?.disclaimer ??
+              'For general wellness information only — not medical or clinical nutrition advice.'}
+          </p>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-100">Recommended Recipes For Today</h2>
+            <Link
+              href="/recipes"
+              className="text-xs font-semibold text-emerald-400 hover:underline"
+            >
+              Browse all →
+            </Link>
+          </div>
+          {recommendedRecipes.length === 0 ? (
+            <p className="text-sm text-slate-400">
+              Recipe recommendations appear once catalog recipes are loaded.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {recommendedRecipes.map((rec) => (
+                <li key={rec.recipe.id}>
+                  <Link
+                    href={`/recipes/${rec.recipe.id}`}
+                    className="block rounded-xl border border-slate-800 bg-slate-950 p-3 transition hover:border-emerald-500/50"
+                  >
+                    <p className="text-sm font-bold text-slate-100">{rec.recipe.name}</p>
+                    <p className="text-xs text-emerald-400">{rec.fitReason}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </main>
   );

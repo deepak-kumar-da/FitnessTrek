@@ -1,12 +1,15 @@
 import {
   AppError,
+  buildFallbackCoachResponse,
   buildRecipeImageUrl,
   buildUserDataExportCsv,
   calculateBmi,
   formatIsoDateLocal,
+  normalizeCoachResponse,
   normalizeFoodSearchQuery,
   scaleRecipeNutrition,
   summarizeDailyTracker,
+  type CoachResponse,
   type DailyTrackerSummary,
   type FoodItem,
   type FoodLog,
@@ -653,5 +656,43 @@ export async function fetchWebExportData(
       throw error;
     }
     throw mapWebSupabaseError('Could not export your data as CSV.', error);
+  }
+}
+
+export async function fetchWebCoachAdvice(params: {
+  dateIso: string;
+  dailyKcalGoal: number;
+  series: readonly ProgressSeriesPoint[];
+  forceRefresh?: boolean;
+}): Promise<CoachResponse> {
+  const recent14 = params.series.slice(-14);
+  const loggedDays = recent14.filter((p) => p.eatenKcal > 0);
+  const divisor = Math.max(1, loggedDays.length);
+  const summary = {
+    dailyKcalGoal: params.dailyKcalGoal,
+    daysLogged: loggedDays.length,
+    avgEatenKcal: Math.round(loggedDays.reduce((s, p) => s + p.eatenKcal, 0) / divisor),
+    avgProteinG: Math.round(loggedDays.reduce((s, p) => s + p.proteinKcal / 4, 0) / divisor),
+    workoutCount: recent14.filter((p) => p.burnedKcal > 0).length,
+    avgBurnedKcal: Math.round(
+      recent14.reduce((s, p) => s + p.burnedKcal, 0) / Math.max(1, recent14.length),
+    ),
+  };
+
+  try {
+    const supabase = getWebSupabaseClient();
+    const { data, error } = await supabase.functions.invoke('coach', {
+      body: {
+        dateIso: params.dateIso,
+        forceRefresh: Boolean(params.forceRefresh),
+        summary,
+      },
+    });
+    if (error || !data) {
+      return buildFallbackCoachResponse(summary);
+    }
+    return normalizeCoachResponse(data, summary);
+  } catch {
+    return buildFallbackCoachResponse(summary);
   }
 }
