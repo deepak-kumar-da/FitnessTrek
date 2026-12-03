@@ -69,3 +69,31 @@ jest.mock('expo-image', () => {
       React.createElement(View, { testID: 'expo-image', ...props }),
   };
 });
+
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { DEFAULT: 3 },
+  SchedulableTriggerInputTypes: {
+    DAILY: 'daily',
+    TIME_INTERVAL: 'timeInterval',
+  },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  scheduleNotificationAsync: jest.fn(async () => 'notif-id'),
+  cancelScheduledNotificationAsync: jest.fn(async () => {}),
+}));
+
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
+  File: jest.fn().mockImplementation((_dir: unknown, name: string) => ({
+    uri: `file:///cache/${name}`,
+    create: jest.fn(),
+    write: jest.fn(async () => {}),
+  })),
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => {}),
+}));

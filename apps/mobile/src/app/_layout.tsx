@@ -5,11 +5,13 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { initNotificationsHandler } from '@/lib/notifications';
 import { initMobileSentry } from '@/lib/sentry';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { QueryProvider } from '@/providers/QueryProvider';
 
 initMobileSentry();
+initNotificationsHandler();
 SplashScreen.preventAutoHideAsync();
 
 function AuthGate() {

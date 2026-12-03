@@ -1,6 +1,7 @@
 import { AppError } from './errors';
 import type {
   ActivityLevel,
+  BmiCategory,
   CalorieGoalResult,
   DailyTrackerSummary,
   DailyWorkoutSummary,
@@ -9,6 +10,7 @@ import type {
   MacroSplitRatio,
   MacroTargets,
   MealType,
+  UserExportPayload,
   WaterLog,
   WeekDayItem,
   WorkoutLog,
@@ -654,4 +656,210 @@ export function buildRecipeImageUrl(
     return null;
   }
   return `${base}/storage/v1/object/public/${RECIPE_IMAGE_BUCKET}/${cleanedPath}`;
+}
+
+export function calculateBmi(
+  weightKg: number,
+  heightCm: number,
+): { bmi: number; category: BmiCategory } {
+  if (!Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(heightCm) || heightCm <= 0) {
+    throw new AppError('Weight and height must be positive to compute BMI', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Weight and height must be greater than zero.',
+    });
+  }
+
+  const heightMeters = heightCm / 100;
+  const bmi = Number((weightKg / (heightMeters * heightMeters)).toFixed(1));
+
+  let category: BmiCategory = 'Obese';
+  if (bmi < 18.5) {
+    category = 'Underweight';
+  } else if (bmi < 25) {
+    category = 'Normal';
+  } else if (bmi < 30) {
+    category = 'Overweight';
+  }
+
+  return { bmi, category };
+}
+
+export function calculateHealthyWeightRangeKg(heightCm: number): { minKg: number; maxKg: number } {
+  if (!Number.isFinite(heightCm) || heightCm <= 0) {
+    throw new AppError('Height must be positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Height must be greater than zero.',
+    });
+  }
+  const heightMeters = heightCm / 100;
+  const h2 = heightMeters * heightMeters;
+  return {
+    minKg: Number((18.5 * h2).toFixed(1)),
+    maxKg: Number((24.9 * h2).toFixed(1)),
+  };
+}
+
+export function formatCsvCell(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const str = String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function toCsvRow(cells: readonly unknown[]): string {
+  return cells.map(formatCsvCell).join(',');
+}
+
+/**
+ * Serializes user profile and active/soft-deleted nutrition, workout, water, and weight
+ * logs into a clean unified CSV document with section identifiers.
+ */
+export function buildUserDataExportCsv(data: UserExportPayload): string {
+  const lines: string[] = [
+    toCsvRow([
+      'record_type',
+      'id',
+      'date',
+      'name_or_meal',
+      'category_or_serving',
+      'quantity',
+      'kcal',
+      'protein_g',
+      'carbs_g',
+      'fat_g',
+      'duration_min',
+      'steps',
+      'water_ml',
+      'weight_kg',
+      'notes',
+    ]),
+  ];
+
+  if (data.profile) {
+    lines.push(
+      toCsvRow([
+        'profile',
+        data.profile.id,
+        data.profile.target_date,
+        `gender:${data.profile.gender}`,
+        `activity:${data.profile.activity_level}`,
+        '',
+        data.profile.daily_kcal_goal,
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        data.profile.start_weight_kg,
+        `goal_kg=${data.profile.goal_weight_kg};height_cm=${data.profile.height_cm};units=${data.profile.units}`,
+      ]),
+    );
+  }
+
+  for (const log of data.foodLogs) {
+    if (log.deleted_at !== null) {
+      continue;
+    }
+    lines.push(
+      toCsvRow([
+        'food_log',
+        log.id,
+        log.logged_at,
+        `${log.meal_type}: ${log.name}`,
+        log.serving,
+        log.quantity,
+        log.kcal,
+        log.protein,
+        log.carbs,
+        log.fat,
+        '',
+        '',
+        '',
+        '',
+        '',
+      ]),
+    );
+  }
+
+  for (const workout of data.workoutLogs) {
+    if (workout.deleted_at !== null) {
+      continue;
+    }
+    lines.push(
+      toCsvRow([
+        'workout_log',
+        workout.id,
+        workout.logged_at,
+        workout.name,
+        workout.category,
+        '',
+        workout.burned_kcal,
+        '',
+        '',
+        '',
+        workout.duration_minutes,
+        workout.steps ?? '',
+        '',
+        '',
+        `met=${workout.met}`,
+      ]),
+    );
+  }
+
+  for (const water of data.waterLogs) {
+    if (water.deleted_at !== null) {
+      continue;
+    }
+    lines.push(
+      toCsvRow([
+        'water_log',
+        water.id,
+        water.logged_at,
+        'Water',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        water.amount_ml,
+        '',
+        '',
+      ]),
+    );
+  }
+
+  for (const weight of data.weightLogs) {
+    if (weight.deleted_at !== null) {
+      continue;
+    }
+    lines.push(
+      toCsvRow([
+        'weight_log',
+        weight.id,
+        weight.logged_at,
+        'Weight',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        weight.weight_kg,
+        '',
+      ]),
+    );
+  }
+
+  return `${lines.join('\n')}\n`;
 }

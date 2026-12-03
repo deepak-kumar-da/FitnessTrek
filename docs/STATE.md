@@ -1,20 +1,22 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 5 — Recipes (Completed)
+**Current Phase:** Phase 6 — Progress & Settings (Completed)
 
 ## What Exists
 
-- **Supabase Schema, RLS & Indexes (`supabase/`):**
+- **Supabase Schema, RLS, Aggregation & Edge Functions (`supabase/`):**
   - `supabase/migrations/202612030001_initial_schema.sql`: Core 11 tables with soft deletes and `updated_at` triggers.
   - `supabase/migrations/202612030002_rls_policies.sql`: Strict per-user RLS on user-owned tables and read-only catalog policies.
   - `supabase/migrations/202612030003_recipe_ingredients_unique.sql`: `(recipe_id, sort_order)` unique constraint + basic catalog indexes.
   - `supabase/migrations/202612030004_tracker_indexes.sql`: Enables `pg_trgm`, adds GIN trigram indexes on `foods(normalized_name)` and `foods(name)`, and partial date-range indexes on `food_logs`, `water_logs`, `weight_logs`, and `workout_logs` (`where deleted_at is null`).
   - `supabase/migrations/202612030005_workout_phase4.sql`: Adds `is_popular` + trigram search index to `workout_catalog`, plus user-owned `custom_workouts` table with RLS policies.
   - `supabase/migrations/202612030006_recipes_phase5.sql`: Adds trigram/GIN/macro/calorie indexes on `recipes` & `favorites` and configures the `recipe-images` Storage bucket.
+  - `supabase/migrations/202612030007_progress_and_account.sql`: Adds `v_daily_progress_summary`, `get_progress_series(p_granularity, p_end_date)`, `get_progress_overview(p_end_date)`, and `delete_my_data()` SQL functions executed server-side via Postgres RPC.
+  - `supabase/functions/delete-account/index.ts`: Verified-JWT Edge Function using service-role server-side to remove user Storage files, user database rows, and `auth.users` account.
   - `supabase/seed_workout_catalog.sql`: Idempotent SQL seed of 104 MET Compendium activities.
   - `scripts/test-rls.mjs`: Two-user RLS verification script.
 - **Shared Package (`packages/shared`):**
-  - `src/types.ts`, `src/calorieMath.ts`, `src/validators.ts`, `src/logger.ts`, `src/errors.ts`: Mifflin-St Jeor BMR, TDEE, daily calorie goal (`>= 1200 kcal/day`, below-BMR warning), macro split, meal calorie shares (`25/30/30/15%`), food scaling, daily tracker summary (`remaining = goal - eaten + burned`), workout burn (`MET * weight_kg * hours`), step calorie estimates, daily workout summaries, recipe ingredient/nutrition scaling, Storage image path builder, week-strip helpers, and unit conversions, with Vitest unit tests.
+  - `src/types.ts`, `src/calorieMath.ts`, `src/validators.ts`, `src/logger.ts`, `src/errors.ts`: Mifflin-St Jeor BMR, TDEE, daily calorie goal (`>= 1200 kcal/day`, below-BMR warning), macro split, meal calorie shares (`25/30/30/15%`), food scaling, daily tracker summary, workout burn (`MET * weight_kg * hours`), step calorie estimates, daily workout summaries, recipe ingredient/nutrition scaling, Storage image path builder, BMI calculation (`calculateBmi`, `calculateHealthyWeightRangeKg`), CSV export serialization (`buildUserDataExportCsv`), week-strip helpers, and unit conversions, with Vitest unit tests.
 - **Mobile (`apps/mobile` — Expo SDK 58 / Expo Router):**
   - Auth & Onboarding: Supabase client (`expo-secure-store`), `AuthProvider`, Email & Google OAuth sign-in, 3-step onboarding wizard, Settings screen.
   - Tracker (`src/app/(tabs)/tracker.tsx`, `src/app/food-search.tsx`, `src/components/tracker/*`, `src/hooks/useTracker.ts`, `src/lib/trackerService.ts`):
@@ -30,6 +32,9 @@
   - Recipes (`src/app/(tabs)/recipes.tsx`, `src/app/recipe/[id].tsx`, `src/components/recipes/*`, `src/hooks/useRecipes.ts`, `src/lib/recipeService.ts`):
     - Recipes tab with debounced search, diet preference / meal type / energy range filters, `High Protein`, `New This Week`, and `Favorites` sections, and 20/page infinite scroll pagination.
     - Recipe detail screen with `expo-image` disk caching and missing-image placeholders, cook time, kcal/macros, diet tags, allergens, servings stepper scaling ingredients, preparation steps, favorite toggle, and `LogRecipeModal` logging into Tracker (`food_logs`).
+  - Progress & Settings (`src/app/(tabs)/progress.tsx`, `src/app/settings.tsx`, `src/components/progress/*`, `src/components/settings/*`, `src/lib/{progressService.ts,notifications.ts,accountService.ts}`):
+    - SQL-aggregated Progress charts (`WeightTrendChart`, stacked-macro `CalorieMacrosChart`, `MetricBarChart` for Burned kcal & Steps, `WaterIntakeChart`) with Daily / Weekly / Monthly switching, `BmiCard`, `StreakCard`, and quick `GoalEditorCard`.
+    - Settings reminders (`expo-notifications` daily schedules for meals, water, weight), RFC-4180 CSV export (`expo-file-system` / `expo-sharing`), and permanent two-step `DELETE` account removal via Edge Function `delete-account`.
 - **Food & Recipe ETL, Workout Seed & Image Uploader (`data/`):**
   - Normalizers, idempotent Supabase PostgREST loader, MET compendium workout seeder (`data/seed_workouts.py`), recipe image resizer/uploader (`200 px` thumb & `800 px` full to Supabase Storage in `data/upload_recipe_images.py`), verification report generator, and `pytest` suite.
 - **Web (`apps/web` — Next.js 16.5 App Router):**

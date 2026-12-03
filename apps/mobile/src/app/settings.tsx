@@ -24,6 +24,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProfileBudgetPreview } from '@/components/ProfileBudgetPreview';
+import { DataAndAccountCard } from '@/components/settings/DataAndAccountCard';
+import { RemindersCard } from '@/components/settings/RemindersCard';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { upsertProfile } from '@/lib/profileService';
@@ -367,6 +369,14 @@ export default function SettingsScreen() {
               <Text style={styles.primaryButtonText}>Save Changes</Text>
             )}
           </Pressable>
+
+          <RemindersCard />
+
+          <DataAndAccountCard
+            userId={user?.id ?? ''}
+            profile={profile}
+            onAccountDeleted={handleSignOut}
+          />
 
           <ThemedView type="backgroundElement" style={styles.card}>
             <ThemedText type="subtitle">Diagnostics</ThemedText>

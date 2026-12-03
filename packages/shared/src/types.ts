@@ -282,3 +282,48 @@ export interface RecipeFilterOptions {
   energyRange?: RecipeEnergyRange;
   section?: RecipeSectionFilter;
 }
+
+export type ProgressGranularity = 'daily' | 'weekly' | 'monthly';
+
+export type BmiCategory = 'Underweight' | 'Normal' | 'Overweight' | 'Obese';
+
+export interface ProgressSeriesPoint {
+  bucketDate: string;
+  label: string;
+  avgWeightKg: number | null;
+  eatenKcal: number;
+  carbsKcal: number;
+  proteinKcal: number;
+  fatKcal: number;
+  burnedKcal: number;
+  steps: number;
+  waterMl: number;
+}
+
+export interface ProgressOverview {
+  latestWeightKg: number;
+  currentStreakDays: number;
+  longestStreakDays: number;
+  totalLoggedDays: number;
+  bmi: number;
+  bmiCategory: BmiCategory;
+}
+
+export type ReminderKind = 'meals' | 'water' | 'weight';
+
+export interface ReminderScheduleItem {
+  kind: ReminderKind;
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  title: string;
+  body: string;
+}
+
+export interface UserExportPayload {
+  profile: Profile | null;
+  foodLogs: FoodLog[];
+  workoutLogs: WorkoutLog[];
+  waterLogs: WaterLog[];
+  weightLogs: WeightLog[];
+}

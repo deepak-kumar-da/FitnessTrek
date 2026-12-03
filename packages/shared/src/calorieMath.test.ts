@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   MIN_DAILY_KCAL_GOAL,
   buildRecipeImageUrl,
+  buildUserDataExportCsv,
+  calculateBmi,
   calculateBmr,
   calculateDailyCalorieGoal,
+  calculateHealthyWeightRangeKg,
   calculateMacroSplit,
   calculateMealBudgets,
   calculateTdee,
@@ -403,5 +406,58 @@ describe('calorieMath', () => {
       'https://demo.supabase.co/storage/v1/object/public/recipe-images/foodcom/123/thumb.jpg',
     );
     expect(buildRecipeImageUrl('https://demo.supabase.co', null)).toBeNull();
+  });
+
+  it('computes BMI categories, healthy weight ranges, and escaped CSV export', () => {
+    expect(calculateBmi(70, 175)).toEqual({ bmi: 22.9, category: 'Normal' });
+    expect(calculateBmi(52, 175)).toEqual({ bmi: 17.0, category: 'Underweight' });
+    expect(calculateBmi(85, 175)).toEqual({ bmi: 27.8, category: 'Overweight' });
+    expect(calculateBmi(100, 175)).toEqual({ bmi: 32.7, category: 'Obese' });
+    expect(calculateHealthyWeightRangeKg(175)).toEqual({ minKg: 56.7, maxKg: 76.3 });
+
+    const csv = buildUserDataExportCsv({
+      profile: {
+        id: 'u1',
+        gender: 'male',
+        height_cm: 175,
+        birth_year: 1998,
+        start_weight_kg: 72,
+        goal_weight_kg: 68,
+        target_date: '2027-03-01',
+        activity_level: 'moderate',
+        units: 'metric',
+        daily_kcal_goal: 2100,
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+        deleted_at: null,
+      },
+      foodLogs: [
+        {
+          id: 'f1',
+          user_id: 'u1',
+          food_id: 'food-1',
+          recipe_id: null,
+          logged_at: '2026-12-03',
+          meal_type: 'lunch',
+          quantity: 1,
+          name: 'Paneer, "Grilled"',
+          kcal: 420,
+          protein: 28,
+          carbs: 14,
+          fat: 26,
+          serving: '1 bowl',
+          created_at: '2026-12-03T12:00:00Z',
+          updated_at: '2026-12-03T12:00:00Z',
+          deleted_at: null,
+        },
+      ],
+      workoutLogs: [],
+      waterLogs: [],
+      weightLogs: [],
+    });
+
+    expect(csv).toContain('record_type,id,date,name_or_meal');
+    expect(csv).toContain('profile,u1,2027-03-01');
+    expect(csv).toContain('"lunch: Paneer, ""Grilled"""');
   });
 });

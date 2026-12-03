@@ -1,5 +1,10 @@
 export type AppErrorCode =
-  'NETWORK_ERROR' | 'AUTH_ERROR' | 'VALIDATION_ERROR' | 'SERVER_ERROR' | 'UNKNOWN_ERROR';
+  | 'NETWORK_ERROR'
+  | 'AUTH_ERROR'
+  | 'PERMISSION_DENIED'
+  | 'VALIDATION_ERROR'
+  | 'SERVER_ERROR'
+  | 'UNKNOWN_ERROR';
 
 export interface AppErrorOptions {
   code: AppErrorCode;

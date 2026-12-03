@@ -2,6 +2,15 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.7.0] - Phase 6: Progress and Settings
+
+### Added
+
+- Added migration `202612030007_progress_and_account.sql` with `v_daily_progress_summary`, SQL aggregation RPCs (`get_progress_series`, `get_progress_overview`), and `delete_my_data()`, plus Edge Function `supabase/functions/delete-account/index.ts`.
+- Added BMI helpers (`calculateBmi`, `calculateHealthyWeightRangeKg`), `ProgressGranularity` / `ProgressSeriesPoint` / `ProgressOverview` / `ReminderScheduleItem` types, and RFC-4180 CSV exporter (`buildUserDataExportCsv`) to `@fitnesstrek/shared` with Vitest tests.
+- Built Progress tab (`apps/mobile/src/app/(tabs)/progress.tsx`), `progressService.ts`, `useProgress.ts`, `BmiCard`, `StreakCard`, `GoalEditorCard`, and SVG `ProgressCharts.tsx` (Weight line chart, Stacked Macros Calorie Intake, Calories Burned, Steps, and Water with Daily/Weekly/Monthly switching).
+- Extended Settings (`apps/mobile/src/app/settings.tsx`) with `RemindersCard` (`expo-notifications` daily meal/water/weight reminders), `DataAndAccountCard` (`expo-file-system` / `expo-sharing` CSV export and two-step `DELETE` account deletion), and Jest tests in `ProgressAndSettingsPhase6.test.tsx`.
+
 ## [0.6.0] - Phase 5: Recipes
 
 ### Added
