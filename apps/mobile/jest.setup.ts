@@ -60,3 +60,12 @@ jest.mock('react-native-health-connect', () => ({
   aggregateRecord: jest.fn(async () => ({ COUNT_TOTAL: 0, dataOrigins: [] })),
   openHealthConnectSettings: jest.fn(),
 }));
+
+jest.mock('expo-image', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    Image: (props: Record<string, unknown>) =>
+      React.createElement(View, { testID: 'expo-image', ...props }),
+  };
+});

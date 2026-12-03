@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MIN_DAILY_KCAL_GOAL,
+  buildRecipeImageUrl,
   calculateBmr,
   calculateDailyCalorieGoal,
   calculateMacroSplit,
@@ -15,11 +16,14 @@ import {
   lbToKg,
   normalizeFoodSearchQuery,
   scaleFoodNutrition,
+  scaleIngredientQuantity,
+  scaleRecipeIngredients,
+  scaleRecipeNutrition,
   shiftIsoDate,
   summarizeDailyTracker,
   summarizeDailyWorkouts,
 } from './calorieMath';
-import type { FoodLog, WaterLog, WorkoutLog } from './types';
+import type { FoodLog, RecipeIngredient, WaterLog, WorkoutLog } from './types';
 
 describe('calorieMath', () => {
   it('computes Mifflin-St Jeor BMR accurately for male, female, and other', () => {
@@ -321,5 +325,83 @@ describe('calorieMath', () => {
       totalSteps: 5000,
       workoutCount: 1,
     });
+  });
+
+  it('halves every ingredient when scaling servings from 4 to 2 and builds storage image URLs', () => {
+    expect(scaleIngredientQuantity(200, 4, 2)).toBe(100);
+    expect(scaleIngredientQuantity(3, 4, 2)).toBe(1.5);
+    expect(scaleIngredientQuantity(null, 4, 2)).toBeNull();
+
+    const ingredients: RecipeIngredient[] = [
+      {
+        id: 'ing-1',
+        recipe_id: 'rec-1',
+        food_id: null,
+        name: 'Paneer',
+        quantity: 2,
+        unit: 'cups',
+        grams: 400,
+        sort_order: 0,
+      },
+      {
+        id: 'ing-2',
+        recipe_id: 'rec-1',
+        food_id: null,
+        name: 'Olive Oil',
+        quantity: 1,
+        unit: 'tbsp',
+        grams: 14,
+        sort_order: 1,
+      },
+      {
+        id: 'ing-3',
+        recipe_id: 'rec-1',
+        food_id: null,
+        name: 'Garam Masala',
+        quantity: null,
+        unit: null,
+        grams: 6,
+        sort_order: 2,
+      },
+    ];
+
+    const scaled = scaleRecipeIngredients(ingredients, 4, 2);
+    expect(scaled[0]).toMatchObject({
+      scaledQuantity: 1,
+      scaledGrams: 200,
+      displayText: '1 cups Paneer (200 g)',
+    });
+    expect(scaled[1]).toMatchObject({
+      scaledQuantity: 0.5,
+      scaledGrams: 7,
+      displayText: '0.5 tbsp Olive Oil (7 g)',
+    });
+    expect(scaled[2]).toMatchObject({
+      scaledQuantity: null,
+      scaledGrams: 3,
+      displayText: '3 g Garam Masala',
+    });
+
+    expect(
+      scaleRecipeNutrition(
+        {
+          kcal_per_serving: 420,
+          protein_per_serving: 28.4,
+          carbs_per_serving: 32.1,
+          fat_per_serving: 18.2,
+        },
+        1.5,
+      ),
+    ).toEqual({
+      kcal: 630,
+      protein: 42.6,
+      carbs: 48.2,
+      fat: 27.3,
+    });
+
+    expect(buildRecipeImageUrl('https://demo.supabase.co/', 'foodcom/123/thumb.jpg')).toBe(
+      'https://demo.supabase.co/storage/v1/object/public/recipe-images/foodcom/123/thumb.jpg',
+    );
+    expect(buildRecipeImageUrl('https://demo.supabase.co', null)).toBeNull();
   });
 });

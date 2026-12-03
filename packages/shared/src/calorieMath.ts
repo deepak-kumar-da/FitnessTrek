@@ -500,3 +500,158 @@ export function summarizeDailyWorkouts(logs: readonly WorkoutLog[]): DailyWorkou
     workoutCount,
   };
 }
+
+export const RECIPE_PAGE_SIZE = 20;
+export const RECIPE_IMAGE_BUCKET = 'recipe-images';
+
+export const RECIPE_DIET_FILTERS = [
+  'vegetarian',
+  'vegan',
+  'gluten-free',
+  'dairy-free',
+  'high-protein',
+  'low-carb',
+  'keto',
+  'healthy',
+] as const;
+
+export const RECIPE_MEAL_FILTERS = [
+  'breakfast',
+  'lunch',
+  'dinner',
+  'snacks',
+  'main-dish',
+  'desserts',
+] as const;
+
+export const RECIPE_ENERGY_FILTERS: readonly {
+  id: 'all' | 'under_300' | '300_600' | 'over_600';
+  label: string;
+}[] = [
+  { id: 'all', label: 'All kcal' },
+  { id: 'under_300', label: '< 300 kcal' },
+  { id: '300_600', label: '300–600 kcal' },
+  { id: 'over_600', label: '> 600 kcal' },
+];
+
+export function scaleIngredientQuantity(
+  baseValue: number | null,
+  baseServings: number,
+  targetServings: number,
+): number | null {
+  if (baseValue === null) {
+    return null;
+  }
+  if (!Number.isFinite(baseServings) || baseServings <= 0) {
+    throw new AppError('Base servings must be positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Recipe servings must be greater than zero.',
+    });
+  }
+  if (!Number.isFinite(targetServings) || targetServings <= 0) {
+    throw new AppError('Target servings must be positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Selected servings must be greater than zero.',
+    });
+  }
+  return Number(((baseValue * targetServings) / baseServings).toFixed(2));
+}
+
+export function formatScaledAmount(amount: number): string {
+  return Number.isInteger(amount) ? String(amount) : String(Number(amount.toFixed(2)));
+}
+
+export interface RecipeIngredientLike {
+  id: string;
+  recipe_id: string;
+  food_id: string | null;
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  grams: number | null;
+  sort_order: number;
+}
+
+export function scaleRecipeIngredients<T extends RecipeIngredientLike>(
+  ingredients: readonly T[],
+  baseServings: number,
+  targetServings: number,
+): Array<
+  T & {
+    scaledQuantity: number | null;
+    scaledGrams: number | null;
+    displayText: string;
+  }
+> {
+  return ingredients.map((ingredient) => {
+    const scaledQuantity = scaleIngredientQuantity(
+      ingredient.quantity,
+      baseServings,
+      targetServings,
+    );
+    const scaledGrams = scaleIngredientQuantity(ingredient.grams, baseServings, targetServings);
+
+    let prefix = '';
+    if (scaledQuantity !== null) {
+      prefix = ingredient.unit
+        ? `${formatScaledAmount(scaledQuantity)} ${ingredient.unit} `
+        : `${formatScaledAmount(scaledQuantity)} `;
+    } else if (scaledGrams !== null) {
+      prefix = `${formatScaledAmount(scaledGrams)} g `;
+    }
+
+    const suffix =
+      scaledQuantity !== null && scaledGrams !== null
+        ? ` (${formatScaledAmount(scaledGrams)} g)`
+        : '';
+
+    return {
+      ...ingredient,
+      scaledQuantity,
+      scaledGrams,
+      displayText: `${prefix}${ingredient.name}${suffix}`.trim(),
+    };
+  });
+}
+
+export function scaleRecipeNutrition(
+  recipe: {
+    kcal_per_serving: number;
+    protein_per_serving: number;
+    carbs_per_serving: number;
+    fat_per_serving: number;
+  },
+  servingsCount: number,
+): ScaledNutrition {
+  if (!Number.isFinite(servingsCount) || servingsCount <= 0) {
+    throw new AppError('Servings count must be positive', {
+      code: 'VALIDATION_ERROR',
+      userMessage: 'Servings must be greater than zero.',
+    });
+  }
+
+  return {
+    kcal: Math.round(recipe.kcal_per_serving * servingsCount),
+    protein: Number((recipe.protein_per_serving * servingsCount).toFixed(1)),
+    carbs: Number((recipe.carbs_per_serving * servingsCount).toFixed(1)),
+    fat: Number((recipe.fat_per_serving * servingsCount).toFixed(1)),
+  };
+}
+
+export function buildRecipeImageUrl(
+  supabaseUrl: string | undefined,
+  storagePath: string | null | undefined,
+): string | null {
+  const cleanedPath = (storagePath ?? '').trim().replace(/^\/+/, '');
+  if (!cleanedPath) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(cleanedPath)) {
+    return cleanedPath;
+  }
+  const base = (supabaseUrl ?? '').trim().replace(/\/+$/, '');
+  if (!base) {
+    return null;
+  }
+  return `${base}/storage/v1/object/public/${RECIPE_IMAGE_BUCKET}/${cleanedPath}`;
+}

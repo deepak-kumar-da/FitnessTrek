@@ -2,6 +2,15 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.6.0] - Phase 5: Recipes
+
+### Added
+
+- Added migration `202612030006_recipes_phase5.sql` with GIN trigram, `diet_tags`, `meal_types`, protein, calorie, and `favorites` indexes plus `recipe-images` Storage bucket configuration.
+- Added Pillow dependency to `data/requirements.txt` and built `data/fitnesstrek_etl/image_uploader.py` + `data/upload_recipe_images.py` to resize recipe photos into `200 px` thumb and `800 px` full JPEGs, upload to Supabase Storage, and store relative paths only in `recipes`, verified by `data/tests/test_upload_images.py`.
+- Added `Recipe`, `RecipeIngredient`, `RecipeWithIngredients`, `Favorite`, `RecipeFilterOptions`, `RECIPE_PAGE_SIZE`, ingredient/nutrition scaling helpers, and `buildRecipeImageUrl` to `@fitnesstrek/shared` with Vitest unit tests.
+- Built `recipeService.ts`, `useRecipes.ts` (`useInfiniteQuery` 20/page pagination, optimistic favorites toggle, Tracker-synced `useLogRecipeMutation`), `RecipeImage.tsx` (`expo-image` disk cache + missing-image placeholder), `RecipeFilterBar.tsx`, `RecipeCard.tsx`, `LogRecipeModal.tsx`, `(tabs)/recipes.tsx`, `recipe/[id].tsx`, and Jest tests (`apps/mobile/__tests__/Recipes.test.tsx`).
+
 ## [0.5.0] - Phase 4: Workouts
 
 ### Added

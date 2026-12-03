@@ -218,3 +218,67 @@ export interface WeekDayItem {
   isToday: boolean;
   isSelected: boolean;
 }
+
+export type RecipeEnergyRange = 'all' | 'under_300' | '300_600' | 'over_600';
+
+export type RecipeSectionFilter = 'all' | 'high_protein' | 'new_this_week' | 'favorites';
+
+export interface Recipe {
+  id: string;
+  name: string;
+  normalized_name: string;
+  source: string;
+  source_id: string;
+  minutes: number | null;
+  servings: number;
+  steps: string[];
+  kcal_per_serving: number;
+  protein_per_serving: number;
+  carbs_per_serving: number;
+  fat_per_serving: number;
+  diet_tags: string[];
+  allergens: string[];
+  meal_types: string[];
+  thumb_path: string | null;
+  full_path: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecipeIngredient {
+  id: string;
+  recipe_id: string;
+  food_id: string | null;
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  grams: number | null;
+  sort_order: number;
+}
+
+export interface ScaledRecipeIngredient extends RecipeIngredient {
+  scaledQuantity: number | null;
+  scaledGrams: number | null;
+  displayText: string;
+}
+
+export interface RecipeWithIngredients extends Recipe {
+  ingredients: RecipeIngredient[];
+}
+
+export interface Favorite {
+  id: string;
+  user_id: string;
+  recipe_id: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface RecipeFilterOptions {
+  query?: string;
+  dietTag?: string | null;
+  mealType?: string | null;
+  energyRange?: RecipeEnergyRange;
+  section?: RecipeSectionFilter;
+}

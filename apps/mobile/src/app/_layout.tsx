@@ -90,6 +90,7 @@ function AuthGate() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
       <Stack.Screen name="food-search" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="recipe/[id]" />
     </Stack>
   );
 }
