@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Expo / Mobile
+apps/mobile/.expo/
+apps/mobile/dist/
+apps/mobile/web-build/
+apps/mobile/android/
+apps/mobile/ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Next.js / Web
+apps/web/.next/
+apps/web/out/
+
+# Build & Coverage
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Python / ML / Raw Datasets
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/raw/
+*.csv
+*.parquet
+
+# OS & Editors
+.DS_Store
+Thumbs.db
