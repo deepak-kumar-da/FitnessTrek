@@ -1,20 +1,29 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 0 — Foundations (Completed)
+**Current Phase:** Phase 1 — Database, Auth, and Onboarding (Completed)
 
 ## What Exists
 
-- **Monorepo (`pnpm` workspaces):**
-  - `packages/shared` (`@fitnesstrek/shared`): Strict TypeScript shared package containing `APP_NAME`, `AppError`, and `logger` (`info`, `warn`, `error`) which logs to `console` in development and forwards breadcrumbs/messages/exceptions to a registered Sentry reporter in production. Includes Vitest unit tests (`src/logger.test.ts`).
-  - `apps/mobile` (`@fitnesstrek/mobile`): Expo SDK 58 app using Expo Router (`src/app/`), strict TypeScript, `@sentry/react-native` initialization (`src/lib/sentry.ts`), global React `ErrorBoundary` (`src/components/ErrorBoundary.tsx`), home screen with a deliberate test crash button (`src/app/index.tsx`), Jest + `jest-expo` + `@testing-library/react-native` tests (`__tests__/ErrorBoundary.test.tsx`), ESLint (`eslint-config-expo`), and `.env.example`.
-  - `apps/web` (`@fitnesstrek/web`): Next.js 16.5 App Router app using Tailwind CSS, strict TypeScript, `@sentry/nextjs` (`sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, `src/instrumentation.ts`, `src/lib/sentry.ts`), `not-found.tsx`, `error.tsx`, `global-error.tsx`, landing page with a deliberate test crash button (`src/app/page.tsx`, `src/components/CrashTestButton.tsx`), Vitest + React Testing Library tests (`src/app/__tests__/error-pages.test.tsx`), ESLint (`eslint-config-next`), and `.env.example`.
-- **Tooling & CI:**
-  - Root `tsconfig.base.json`, `.prettierrc`, `.prettierignore`, `.npmrc` (`node-linker=hoisted`), and `.github/workflows/ci.yml` running `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, and `pnpm test` on every push and PR to `main`/`master`.
+- **Supabase Schema & Security (`supabase/`):**
+  - `supabase/config.toml`: Local Supabase CLI configuration (`fitnesstrek://auth/callback` redirect URL).
+  - `supabase/migrations/202612030001_initial_schema.sql`: Creates all 11 tables (`profiles`, `foods`, `recipes`, `recipe_ingredients`, `food_logs` with nutrition snapshots, `water_logs`, `weight_logs`, `workout_catalog`, `workout_logs`, `favorites`, `app_logs`) with soft-delete `deleted_at` columns and `set_updated_at()` triggers.
+  - `supabase/migrations/202612030002_rls_policies.sql`: Enables Row Level Security on every table. User-owned tables allow `SELECT`/`INSERT`/`UPDATE`/`DELETE` only where `auth.uid() = user_id` (`auth.uid() = id` on `profiles`); catalog tables (`foods`, `recipes`, `recipe_ingredients`, `workout_catalog`) are read-only for authenticated users.
+  - `scripts/test-rls.mjs`: Two-user RLS verification script confirming User A cannot read, insert, or modify User B's rows or write to catalog tables.
+- **Shared Package (`packages/shared`):**
+  - `src/types.ts`, `src/validators.ts`, `src/calorieMath.ts`: Strict TypeScript domain types, email/password/profile validators, Mifflin-St Jeor BMR, TDEE, daily calorie goal from goal weight & target date (clamped at `>= 1200 kcal/day` with `belowBmrWarning`), carb/protein/fat split (`45/25/30%`), and metric/imperial unit conversions.
+  - Vitest unit tests in `src/logger.test.ts`, `src/calorieMath.test.ts`, and `src/validators.test.ts` (11 tests).
+- **Mobile (`apps/mobile` — Expo SDK 58 / Expo Router):**
+  - `src/lib/supabase.ts`: Supabase client using chunked `expo-secure-store` session persistence on native and `localStorage` on web.
+  - `src/lib/profileService.ts` & `src/providers/AuthProvider.tsx`: Email sign-in/sign-up, Google OAuth (`expo-auth-session` + `expo-web-browser`), profile fetch/upsert, initial `weight_logs` recording, and sign-out with `AppError` + `logger.error()`.
+  - Screens: `(auth)/sign-in.tsx`, `(onboarding)/index.tsx` (3-step wizard with live `ProfileBudgetPreview`), `(tabs)/_layout.tsx` (`Tracker`, `Workout`, `Recipes`, `Progress`), and `settings.tsx` (edit profile, metric/imperial unit conversion, sign out, Sentry test trigger).
+  - Jest tests in `__tests__/ErrorBoundary.test.tsx` and `__tests__/OnboardingAndSettings.test.tsx` (5 tests).
+- **Web (`apps/web` — Next.js 16.5 App Router):**
+  - Phase 0 foundational pages (`page.tsx`, `not-found.tsx`, `error.tsx`, `global-error.tsx`), `@sentry/nextjs` wiring, and 3 Vitest tests.
 
 ## Prerequisites
 
-- Node.js >= 22 (tested locally on Node `v26.13.1`)
-- `pnpm` (`12.25.1`)
+- Node.js >= 22 (tested locally on Node `v26.13.1`) and `pnpm` (`12.25.1`)
+- A Supabase project (cloud or local Supabase CLI + Docker) with Email and Google Auth providers configured.
 
 ## Setup
 
@@ -24,34 +33,19 @@
    pnpm install
    ```
 
-2. Copy `.env.example` to `.env` (or `.env.local` for Next.js) in each app and fill in your Sentry DSN when testing remote error reporting:
+2. Configure environment variables in `apps/mobile/.env` and `apps/web/.env.local` using each app's `.env.example`:
 
-   ```bash
-   cp apps/mobile/.env.example apps/mobile/.env
-   cp apps/web/.env.example apps/web/.env.local
-   ```
+   - `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   - `EXPO_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`
+
+3. Apply migrations to your Supabase database (`supabase db push` or `supabase migration up` / SQL Editor in order `0001` then `0002`).
 
 ## Running the Apps
 
-- **Web (Next.js):**
-
-  ```bash
-  pnpm dev:web
-  ```
-
-  Opens at `http://localhost:3000`. Visit an unknown route (e.g. `/missing`) to view `not-found.tsx`, or click **Trigger Test Error (Sentry)** to exercise `error.tsx` and Sentry reporting.
-
-- **Mobile (Expo):**
-
-  ```bash
-  pnpm dev:mobile
-  ```
-
-  Runs `expo start` for Expo Go / dev client / Android (`pnpm --filter @fitnesstrek/mobile android`). Tap **Trigger Test Crash (Sentry)** on the home screen to exercise `ErrorBoundary` and Sentry reporting.
+- **Mobile (Expo):** `pnpm dev:mobile`
+- **Web (Next.js):** `pnpm dev:web`
 
 ## Verification Commands
-
-Run all checks from the repository root:
 
 ```bash
 pnpm typecheck
@@ -60,7 +54,8 @@ pnpm format:check
 pnpm test
 ```
 
-## Notes
+To run the two-user RLS check against a live Supabase project (with migrations applied):
 
-- Because `apps/mobile` and `apps/web` currently have blank Sentry DSNs in `.env.example`, remote Sentry delivery is disabled until you configure `EXPO_PUBLIC_SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` in local `.env` files.
-- `pnpm-workspace.yaml` sets `minimumReleaseAge: 0` and approves native build scripts (`@parcel/watcher`, `@sentry/cli`, `esbuild`) for `pnpm` v12 compatibility.
+```bash
+SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/test-rls.mjs
+```

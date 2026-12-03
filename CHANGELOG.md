@@ -2,6 +2,16 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.2.0] - Phase 1: Database, Auth, and Onboarding
+
+### Added
+
+- Added numbered Supabase migrations `202612030001_initial_schema.sql` and `202612030002_rls_policies.sql` covering `profiles`, `foods`, `recipes`, `recipe_ingredients`, `food_logs` (with nutrition snapshots), `water_logs`, `weight_logs`, `workout_catalog`, `workout_logs`, `favorites`, and `app_logs`, auto `updated_at` triggers, soft-delete `deleted_at`, and strict RLS policies.
+- Added two-user RLS verification script `scripts/test-rls.mjs`.
+- Implemented Mifflin-St Jeor BMR, TDEE, daily calorie goal (1200 kcal/day floor + below-BMR warning), macro split, unit conversions, domain types, and validators in `@fitnesstrek/shared` with Vitest unit tests.
+- Added Supabase client with chunked `expo-secure-store` session persistence, `AuthProvider`, Email & Google OAuth sign-in screen, 3-step onboarding wizard with live calorie budget preview, 4-tab shell (`Tracker`, `Workout`, `Recipes`, `Progress`), and Settings screen (edit profile, metric/imperial units, sign out) in `apps/mobile`.
+- Added Jest tests for mobile sign-in, onboarding wizard, and settings flows.
+
 ## [0.1.0] - Phase 0: Foundations
 
 ### Added
