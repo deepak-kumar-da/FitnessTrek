@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { WebAuthProvider } from '@/components/WebAuthProvider';
+import { WebNav } from '@/components/WebNav';
 import './globals.css';
 
 const geistSans = Geist({
@@ -14,15 +16,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'FitnessTrek — Calorie, Nutrition & Workout Tracker',
+  title: {
+    default: 'FitnessTrek — Calorie, Nutrition & Workout Tracker',
+    template: '%s | FitnessTrek',
+  },
   description:
-    'Track food, water, weight, recipes, and workouts with daily calorie and macro budgets.',
+    'Track food, water, weight, recipes, and workouts across phone and web with daily calorie and macro budgets.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col bg-slate-950 text-slate-100">
+        <WebAuthProvider>
+          <Suspense fallback={<div className="h-14 border-b border-slate-800 bg-slate-950" />}>
+            <WebNav />
+          </Suspense>
+          {children}
+        </WebAuthProvider>
+      </body>
     </html>
   );
 }

@@ -2,6 +2,14 @@
 
 All notable changes to FitnessTrek will be documented in this file.
 
+## [0.10.0] - Phase 9: Next.js Website
+
+### Added
+
+- Added migration `202612030011_public_recipes_rls.sql` granting anonymous read-only `SELECT` on public `recipes` and `recipe_ingredients` catalogs so SEO recipe pages render server-side metadata without using any service-role key.
+- Built responsive Next.js App Router pages in `apps/web`: Landing (`/`), Login (`/login` email/password + Google OAuth), Dashboard (`/dashboard` calorie budget ring, macro bars, quick log, SVG trend charts), View/Edit Logs (`/logs` date-scoped food, water, weight, and MET workout CRUD), Recipe Browser (`/recipes`) with SEO-friendly `/recipes/[id]` pages (`generateMetadata` + OpenGraph + Twitter + Recipe JSON-LD), Settings (`/settings` calorie goal + scan consent), and CSV Data Export (`/export` via `@fitnesstrek/shared`).
+- Added web Vitest coverage (`apps/web/src/app/__tests__/web-pages.test.tsx`) verifying SEO recipe metadata, zero `SUPABASE_SERVICE_ROLE_KEY` usage, responsive navigation, dashboard rendering, and CSV export.
+
 ## [0.9.0] - Phase 8: Camera (Barcode & Food Photo)
 
 ### Added

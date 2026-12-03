@@ -72,3 +72,9 @@ Targeted sync & LWW suites:
    - **Expected:** Cached `foods` or Open Food Facts v2 returns accurate calories per 100g + serving; nothing logs until tapping **Confirm & Log Food**; unknown barcodes open manual packaged-food entry.
 3. **Food Photo Confirmation & Consent Gating:** Capture/pick a meal photo in **Food** mode.
    - **Expected:** Shows top-3 predicted dishes with confidence % and matching `foods` nutrition rows; requires dish & portion confirmation before logging; `scan_logs` / `scans` storage writes occur only when **Scan Training Consent** is enabled in Settings.
+
+### 7. Phase 9 Website Cross-Device Sync, SEO, & Lighthouse
+
+1. **Phone <-> Website Sync:** Sign in with the same account on Expo mobile and `http://localhost:3000/login`. Log a food item on mobile -> refresh `/dashboard` or `/logs` -> verify the item appears immediately; log a food or water entry on `/logs` -> refresh Tracker on mobile -> verify it appears on mobile.
+2. **SEO Recipe Metadata:** View HTML source or inspect `<head>` on `/recipes/<id>` -> confirm dynamic `<title>`, `<meta name="description">`, `og:title`, `og:description`, and `application/ld+json` `Recipe` block.
+3. **Lighthouse Audit:** Build (`pnpm --filter @fitnesstrek/web build`), start (`pnpm --filter @fitnesstrek/web start`), and run Lighthouse against `/`, `/recipes`, and `/login` to verify Performance & Accessibility scores.

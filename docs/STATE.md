@@ -1,6 +1,6 @@
 # FitnessTrek — Repository State
 
-**Current Phase:** Phase 8 — Camera: Barcode & Food Photo (Completed)
+**Current Phase:** Phase 9 — Website (Completed)
 
 ## What Exists
 
@@ -15,6 +15,7 @@
   - `supabase/migrations/202612030008_hardening_lww_and_logs.sql`: Enforces `updated_at` last-write-wins updates in `set_updated_at()` and defines 7-day SQL error views (`v_top_errors_7d`, `v_top_errors_by_screen_7d`).
   - `supabase/migrations/202612030009_fix_progress_rpc_ambiguity.sql`: Recreates `get_progress_series(text, date)` and `get_progress_overview(date)` with `#variable_conflict use_column`, distinct CTE aliases, and qualified column references to eliminate Postgres `42702` column ambiguity.
   - `supabase/migrations/202612030010_camera_phase8.sql`: Adds `profiles.scan_training_consent`, `scan_logs` table with per-user RLS, `idx_foods_barcode`, private `scans` Storage bucket policies, and `scan_logs` cleanup in `delete_my_data()`.
+  - `supabase/migrations/202612030011_public_recipes_rls.sql`: Allows anonymous read-only `SELECT` on `recipes` and `recipe_ingredients` for SEO recipe metadata without service keys.
   - `supabase/functions/lookup-barcode/index.ts`: Barcode Edge Function querying `foods`, falling back to Open Food Facts v2, and caching valid items into `foods`.
   - `supabase/functions/recognize-food/index.ts`: Food recognition Edge Function calling `FOOD_RECOGNITION_ENDPOINT` (plus optional `FOOD_LABEL_OCR_ENDPOINT`) and matching top-3 dishes against `foods`.
   - `supabase/functions/delete-account/index.ts`: Verified-JWT Edge Function using service-role server-side to remove user Storage files, user database rows, and `auth.users` account.
@@ -50,7 +51,7 @@
 - **Food & Recipe ETL, Workout Seed & Image Uploader (`data/`):**
   - Normalizers, idempotent Supabase PostgREST loader, MET compendium workout seeder (`data/seed_workouts.py`), recipe image resizer/uploader (`200 px` thumb & `800 px` full to Supabase Storage in `data/upload_recipe_images.py`), verification report generator, and `pytest` suite.
 - **Web (`apps/web` — Next.js 16.5 App Router):**
-  - Phase 0 foundational pages (`page.tsx`, `not-found.tsx`, `error.tsx`, `global-error.tsx`), `@sentry/nextjs` wiring, and Vitest tests.
+  - Landing (`/`), Login (`/login`), Dashboard (`/dashboard` calorie budget ring, macro bars, quick log, SVG progress charts), View/Edit Logs (`/logs`), Recipe Browser (`/recipes`), SEO Recipe Detail (`/recipes/[id]` with `generateMetadata`, OpenGraph, and JSON-LD `Recipe` schema), Settings (`/settings`), CSV Export (`/export`), error/not-found pages, `@sentry/nextjs` wiring, and Vitest suite (`apps/web/src/app/__tests__/`). Uses only public `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` under Supabase RLS (never `SUPABASE_SERVICE_ROLE_KEY`).
 
 ## Verification Commands
 
